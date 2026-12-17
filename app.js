@@ -9,7 +9,7 @@ function rng(seed){let x=seed>>>0;return()=>{x=(Math.imul(x,1664525)+1013904223)
 function ema(values,period){const k=2/(period+1);let v=values[0];for(let i=1;i<values.length;i++)v=values[i]*k+v*(1-k);return v}
 function rsi(values,period=14){let up=0,down=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)up+=d;else down-=d}if(!down)return 100;return 100-100/(1+up/down)}
 function candlesFor(asset,index,tf,forward=0){const bucket=Math.floor(Date.now()/300000),seed=hash(asset.name+"|"+tf+"|"+bucket+"|"+forward),rand=rng(seed),out=[];let p=asset.price;const bias=(rand()-.49)*.00016;for(let i=0;i<140;i++){const n=(rand()-.5)*.00075+bias;p=Math.max(p*.5,p*(1+n));out.push(p)}return out}
-function analyze(asset,index){const tf=$("timeframe").value,prices=candlesFor(asset,index,tf),last=prices.at(-1),fast=ema(prices.slice(-70),9),slow=ema(prices.slice(-100),21),macd=ema(prices.slice(-60),12)-ema(prices.slice(-60),26),r=rsi(prices),mean=prices.slice(-20).reduce((a,b)=>a+b,0)/20,sd=Math.sqrt(prices.slice(-20).reduce((a,b)=>a+(b-mean)**2,0)/20),roc=(last/prices.at(-6)-1)*10000;
+function analyze(asset,index,pricesOverride=null){const tf=$("timeframe").value,prices=pricesOverride||candlesFor(asset,index,tf),last=prices.at(-1),fast=ema(prices.slice(-70),9),slow=ema(prices.slice(-100),21),macd=ema(prices.slice(-60),12)-ema(prices.slice(-60),26),r=rsi(prices),mean=prices.slice(-20).reduce((a,b)=>a+b,0)/20,sd=Math.sqrt(prices.slice(-20).reduce((a,b)=>a+(b-mean)**2,0)/20),roc=(last/prices.at(-6)-1)*10000;
 let buy=0,sell=0;const vote=(v)=>{if(v>0)buy++;else if(v<0)sell++};
 for(let p=5;p<=14;p++){const e=ema(prices.slice(-p*5),Math.max(3,Math.round(p*1.3)));vote(last>e?1:-1)}
 for(let p=8;p<=17;p++){const m=prices.at(-1)/prices.at(-p)-1;vote(m>0?1:-1)}
@@ -20,6 +20,23 @@ extra.forEach(vote);
 const total=buy+sell,net=buy-sell,side=net>=0?"BUY":"SELL",votes=Math.max(buy,sell),direction=votes>=40?side:"WAIT";
 return {name:asset.name,type:asset.type,price:last,direction,votes,buy,sell,rsi:r,ema:fast>slow?"BULLISH":"BEARISH",macd:macd>0?"BULLISH":"BEARISH",roc,prices};}
 
+function runBacktest(){
+ const tf=$("timeframe").value, selected=assets.filter(a=>$("market").value==="all"||($("market").value==="forex"&&a.type==="FOREX")||($("market").value==="otc"&&a.type!=="FOREX"));
+ let wins=0,losses=0,signalsTested=0,skipped=0;
+ selected.forEach((asset,index)=>{
+  const series=candlesFor(asset,index,tf,0,260);
+  for(let i=140;i<series.length-1;i+=2){
+   const result=analyze(asset,index,series.slice(i-140,i));
+   if(result.votes<40||result.direction==="WAIT"){skipped++;continue}
+   signalsTested++;
+   const actual=series[i]-series[i-1];
+   const correct=result.direction==="BUY"?actual>0:actual<0;
+   if(correct)wins++;else losses++;
+  }
+ });
+ const rate=signalsTested?(wins/signalsTested*100):0;
+ $("backtestResult").innerHTML='<div class="backtest-grid"><div><small>ПРОВЕРЕНО СИГНАЛОВ</small><b>'+signalsTested+'</b></div><div><small>WIN / LOSS</small><b>'+wins+' / '+losses+'</b></div><div><small>УСПЕШНОСТЬ</small><b>'+rate.toFixed(1)+'%</b></div><div><small>ПРОПУЩЕНО</small><b>'+skipped+'</b></div></div><p>Таймфрейм '+tf+' · '+selected.length+' инструментов · порог 40/50 голосов. Только синтетические данные; результат не прогнозирует реальную доходность.</p>';
+}
 function chartAsset(){return assets.find(a=>a.name===selectedAsset)||assets.find(a=>a.name===signals[0]?.name)||assets[0]}
 function renderChart(){
  const canvas=$("candleChart");if(!canvas)return;
@@ -48,6 +65,6 @@ const candidates=signals.filter(s=>s.direction!=="WAIT"&&s.votes>=40);if(!candid
 const best=$("autoMarket").checked?candidates[0]:candidates.find(s=>s.name===selectedAsset);if(!best){$("agentStatus").textContent=selectedAsset?"Выбранный инструмент не прошёл порог 40/50. Вход пропущен.":"Отключён автовыбор: выберите инструмент в сканере. Вход пропущен.";return}const asset=assets.find(a=>a.name===best.name),forward=candlesFor(asset,0,$("timeframe").value,trades.length+1),move=forward.at(-1)/forward.at(-4)-1,correct=(best.direction==="BUY"?move>0:move<0),payout=.78,result=correct?stake*payout:-stake;balance+=result;trades.push({time:new Date().toLocaleTimeString("ru-RU"),asset:best.name,side:best.direction,stake,result,balance,model:true});save();stats();renderHistory();$("agentStatus").textContent="DEMO SIMULATION · "+best.name+" · "+best.direction+" · "+(correct?"положительный":"отрицательный")+" модельный исход "+money(Math.abs(result))+". Это не результат брокерской сделки.";if(balance-sessionStart>=target)stopAgent("Достигнута цель прибыли.");else if(balance-sessionStart<=-stop)stopAgent("Достигнут лимит убытка.");else if(trades.length>=max)stopAgent("Достигнут лимит сделок.")}
 function startAgent(){if(running)return;scan();running=true;$("startBtn").disabled=true;$("stopBtn").disabled=false;$("agentStatus").textContent="Автопилот работает в локальной симуляции. Реальные ордера не отправляются.";oneTrade();if(running)loop=setInterval(oneTrade,5000)}
 function stopAgent(msg="Автопилот остановлен пользователем."){running=false;clearInterval(loop);loop=null;$("startBtn").disabled=false;$("stopBtn").disabled=true;$("agentStatus").textContent=msg}
-$("marketList").addEventListener("click",e=>{const row=e.target.closest("[data-asset]");if(!row)return;selectedAsset=row.dataset.asset;renderMarkets();renderChart();$("agentStatus").textContent="Выбран инструмент "+selectedAsset+". При отключённом автовыборе агент будет проверять только его."});$("scanBtn").addEventListener("click",scan);$("market").addEventListener("change",scan);$("timeframe").addEventListener("change",scan);$("startBtn").addEventListener("click",startAgent);$("stopBtn").addEventListener("click",()=>stopAgent());$("resetBtn").addEventListener("click",()=>{stopAgent("Демо-сессия сброшена.");balance=1000;sessionStart=1000;trades=[];save();stats();renderHistory();scan()});
+$("marketList").addEventListener("click",e=>{const row=e.target.closest("[data-asset]");if(!row)return;selectedAsset=row.dataset.asset;renderMarkets();renderChart();$("agentStatus").textContent="Выбран инструмент "+selectedAsset+". При отключённом автовыборе агент будет проверять только его."});$("scanBtn").addEventListener("click",scan);$("backtestBtn").addEventListener("click",runBacktest);$("market").addEventListener("change",scan);$("timeframe").addEventListener("change",scan);$("startBtn").addEventListener("click",startAgent);$("stopBtn").addEventListener("click",()=>stopAgent());$("resetBtn").addEventListener("click",()=>{stopAgent("Демо-сессия сброшена.");balance=1000;sessionStart=1000;trades=[];save();stats();renderHistory();scan()});
 try{const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");if(saved&&Number.isFinite(saved.balance)&&Array.isArray(saved.trades)){balance=saved.balance;sessionStart=Number(saved.sessionStart)||1000;trades=saved.trades}}catch(e){}
 scan();stats();renderHistory();window.addEventListener("resize",renderChart);
