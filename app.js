@@ -8,7 +8,7 @@ function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i)
 function rng(seed){let x=seed>>>0;return()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
 function ema(values,period){const k=2/(period+1);let v=values[0];for(let i=1;i<values.length;i++)v=values[i]*k+v*(1-k);return v}
 function rsi(values,period=14){let up=0,down=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)up+=d;else down-=d}if(!down)return 100;return 100-100/(1+up/down)}
-function candlesFor(asset,index,tf,forward=0){const bucket=Math.floor(Date.now()/300000),seed=hash(asset.name+"|"+tf+"|"+bucket+"|"+forward),rand=rng(seed),out=[];let p=asset.price;const bias=(rand()-.49)*.00016;for(let i=0;i<140;i++){const n=(rand()-.5)*.00075+bias;p=Math.max(p*.5,p*(1+n));out.push(p)}return out}
+function candlesFor(asset,index,tf,forward=0,count=140){const bucket=Math.floor(Date.now()/300000),seed=hash(asset.name+"|"+tf+"|"+bucket+"|"+forward),rand=rng(seed),out=[];let p=asset.price;const bias=(rand()-.49)*.00016;for(let i=0;i<count;i++){const n=(rand()-.5)*.00075+bias;p=Math.max(p*.5,p*(1+n));out.push(p)}return out}
 function analyze(asset,index,pricesOverride=null){const tf=$("timeframe").value,prices=pricesOverride||candlesFor(asset,index,tf),last=prices.at(-1),fast=ema(prices.slice(-70),9),slow=ema(prices.slice(-100),21),macd=ema(prices.slice(-60),12)-ema(prices.slice(-60),26),r=rsi(prices),mean=prices.slice(-20).reduce((a,b)=>a+b,0)/20,sd=Math.sqrt(prices.slice(-20).reduce((a,b)=>a+(b-mean)**2,0)/20),roc=(last/prices.at(-6)-1)*10000;
 let buy=0,sell=0;const vote=(v)=>{if(v>0)buy++;else if(v<0)sell++};
 for(let p=5;p<=14;p++){const e=ema(prices.slice(-p*5),Math.max(3,Math.round(p*1.3)));vote(last>e?1:-1)}
