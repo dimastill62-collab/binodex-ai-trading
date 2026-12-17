@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#080b14"><title>BinoDex AI — Demo Terminal</title>
+  <meta name="theme-color" content="#080b14"><meta name="description" content="BinoDex AI — аналитический демо-терминал с индикаторами, сканером и тестированием стратегии."><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><title>BinoDex AI — Demo Terminal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
@@ -17,7 +17,7 @@
       <div class="side-bottom"><div class="demo-card"><span class="pulse"></span> DEMO ENVIRONMENT<p>Все операции в этой версии симулируются локально.</p></div><div class="profile"><div class="avatar">BD</div><div><b>Trader workspace</b><small>Локальный профиль</small></div><span class="dots">···</span></div></div>
     </aside>
     <main>
-      <header class="topbar"><div><div class="eyebrow">BINODEX / CONTROL CENTER</div><h1>AI Trading Terminal</h1></div><div class="top-actions"><span class="connection"><i></i><span id="connectionText">DEMO MODE</span></span><button class="icon-btn" id="resetBtn" title="Сбросить демо-сессию">↻</button></div></header>
+      <header class="topbar"><div><div class="eyebrow">BINODEX / CONTROL CENTER</div><h1>AI Trading Terminal</h1></div><div class="top-actions"><span class="connection"><i></i><span id="connectionText">DEMO MODE</span></span><button class="soft-btn" id="installBtn" hidden>Установить приложение</button><button class="icon-btn" id="resetBtn" title="Сбросить демо-сессию">↻</button></div></header>
       <section class="hero" id="overview"><div><div class="eyebrow">ПОНЯТНАЯ АНАЛИТИКА · КОНТРОЛИРУЕМЫЙ РИСК</div><h2>Рынок под контролем.<br><em>Решения — по данным.</em></h2><p>Сканируйте инструменты, проверяйте сигналы и тестируйте стратегию в демо-режиме.</p></div><div class="hero-orbit"><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit-core">BD<span>AI</span></div><b class="orbit-tag">SIGNAL ENGINE</b></div></section>
       <section class="stats"><article class="stat-card"><span>ДЕМО-БАЛАНС</span><strong id="balance">$1,000.00</strong><small class="positive">Стартовый капитал</small></article><article class="stat-card"><span>СДЕЛОК В СЕССИИ</span><strong id="tradeCount">0</strong><small>Только симуляция</small></article><article class="stat-card"><span>WIN / LOSS</span><strong id="winLoss">0 / 0</strong><small id="winRate">Нет завершённых сделок</small></article><article class="stat-card"><span>РЕЗУЛЬТАТ СЕССИИ</span><strong id="pnl">$0.00</strong><small>После закрытия демо-сделок</small></article></section>
       <section class="panel chart-panel" id="chartPanel">
