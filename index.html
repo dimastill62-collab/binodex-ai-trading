@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080b14"><title>BinoDex AI — Demo Terminal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#"><span class="brand-mark">B</span><span>BINO<span class="muted">DEX</span><small>AI TRADING SYSTEM</small></span></a>
+      <div class="side-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+      <nav><a class="active" href="#overview">▦ <span>Терминал</span></a><a href="#scanner">⌕ <span>Сканер рынков</span></a><a href="#autopilot">◈ <span>Автопилот</span></a><a href="#history">◷ <span>История сделок</span></a></nav>
+      <div class="side-bottom"><div class="demo-card"><span class="pulse"></span> DEMO ENVIRONMENT<p>Все операции в этой версии симулируются локально.</p></div><div class="profile"><div class="avatar">BD</div><div><b>Trader workspace</b><small>Локальный профиль</small></div><span class="dots">···</span></div></div>
+    </aside>
+    <main>
+      <header class="topbar"><div><div class="eyebrow">BINODEX / CONTROL CENTER</div><h1>AI Trading Terminal</h1></div><div class="top-actions"><span class="connection"><i></i><span id="connectionText">DEMO MODE</span></span><button class="icon-btn" id="resetBtn" title="Сбросить демо-сессию">↻</button></div></header>
+      <section class="hero" id="overview"><div><div class="eyebrow">ПОНЯТНАЯ АНАЛИТИКА · КОНТРОЛИРУЕМЫЙ РИСК</div><h2>Рынок под контролем.<br><em>Решения — по данным.</em></h2><p>Сканируйте инструменты, проверяйте сигналы и тестируйте стратегию в демо-режиме.</p></div><div class="hero-orbit"><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit-core">BD<span>AI</span></div><b class="orbit-tag">SIGNAL ENGINE</b></div></section>
+      <section class="stats"><article class="stat-card"><span>ДЕМО-БАЛАНС</span><strong id="balance">$1,000.00</strong><small class="positive">Стартовый капитал</small></article><article class="stat-card"><span>СДЕЛОК В СЕССИИ</span><strong id="tradeCount">0</strong><small>Только симуляция</small></article><article class="stat-card"><span>WIN / LOSS</span><strong id="winLoss">0 / 0</strong><small id="winRate">Нет завершённых сделок</small></article><article class="stat-card"><span>РЕЗУЛЬТАТ СЕССИИ</span><strong id="pnl">$0.00</strong><small>После закрытия демо-сделок</small></article></section>
+      <section class="main-grid">
+        <article class="panel scanner" id="scanner"><div class="panel-head"><div><div class="eyebrow">01 / MARKET SCANNER</div><h3>Обзор рынка</h3></div><button class="soft-btn" id="scanBtn">⟳ Сканировать</button></div><div class="filters"><label>РЫНОК<select id="market"><option value="all">Все инструменты</option><option value="forex">Forex</option><option value="otc">OTC (демо)</option></select></label><label>ТАЙМФРЕЙМ<select id="timeframe"><option>5s</option><option>10s</option><option>15s</option><option>30s</option><option>1m</option><option>5m</option><option>15m</option></select></label></div><div class="market-list" id="marketList"></div><div class="note">Демо-котировки и демонстрационные сигналы. Подключение к реальному потоку BinoDex пока не настроено.</div></article>
+        <article class="panel autopilot" id="autopilot"><div class="panel-head"><div><div class="eyebrow">02 / AUTO PILOT</div><h3>Параметры стратегии</h3></div><span class="tag">SIMULATION</span></div><div class="strategy-copy">Агент выбирает лучший доступный сигнал из списка сканера. Сделки открываются только в симуляторе.</div><div class="field"><label>СУММА СДЕЛКИ ($)</label><div class="range-line"><input id="stake" type="number" min="1" max="100" step="1" value="5"><span>USD</span></div></div><div class="field"><label>ЦЕЛЬ ПРИБЫЛИ ($)</label><input id="target" type="number" min="1" max="500" value="20"></div><div class="field"><label>ЛИМИТ УБЫТКА ($)</label><input id="stop" type="number" min="1" max="500" value="15"></div><div class="field"><label>МАКС. СДЕЛОК</label><select id="maxTrades"><option>5</option><option>10</option><option>20</option><option>50</option></select></div><div class="toggle-row"><div><b>Автовыбор рынка</b><small>Выбрать актив с сильнейшим сигналом</small></div><input id="autoMarket" type="checkbox" checked></div><button class="primary-btn" id="startBtn">▶ Запустить демо-автопилот</button><button class="stop-btn" id="stopBtn" disabled>Остановить автопилот</button><p class="status-line" id="agentStatus">Агент остановлен. Нажмите запуск для тестовой сессии.</p></article>
+      </section>
+      <section class="panel history" id="history"><div class="panel-head"><div><div class="eyebrow">03 / EXECUTION LOG</div><h3>История демо-сделок</h3></div><span class="tag">LOCAL SESSION</span></div><div class="table-wrap"><table><thead><tr><th>ВРЕМЯ</th><th>АКТИВ</th><th>НАПРАВЛЕНИЕ</th><th>СУММА</th><th>РЕЗУЛЬТАТ</th><th>БАЛАНС ПОСЛЕ</th></tr></thead><tbody id="historyBody"><tr><td colspan="6" class="empty">Сделок пока нет. Запустите демо-автопилот.</td></tr></tbody></table></div></section>
+      <footer><span>BINO<span class="muted">DEX</span> AI · DEMO BUILD</span><span>Не подключено к брокеру · Не отправляет реальные ордера</span></footer>
+    </main>
+  </div><script src="app.js"></script>
+</body></html>
