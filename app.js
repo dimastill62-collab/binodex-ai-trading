@@ -15,7 +15,7 @@ for(let p=5;p<=14;p++){const e=ema(prices.slice(-p*5),Math.max(3,Math.round(p*1.
 for(let p=8;p<=17;p++){const m=prices.at(-1)/prices.at(-p)-1;vote(m>0?1:-1)}
 for(let p=10;p<=19;p++){const e=ema(prices.slice(-p*4),Math.max(4,Math.round(p/2)));vote(last>e?1:-1)}
 for(let p=10;p<=19;p++){const avg=prices.slice(-p).reduce((a,b)=>a+b,0)/p;vote(last>avg?1:-1)}
-const extra=[fast>slow?1:-1,macd>0?1:-1,r>52?1:r<48?-1:0,last>mean?1:-1,roc>0?1:-1,last>mean+sd?1:last<mean-sd?-1:0,r>60?1:r<40?-1:0];
+const extra=[fast>slow?1:-1,macd>0?1:-1,r>52?1:r<48?-1:0,last>mean?1:-1,roc>0?1:-1,last>mean+sd?1:last<mean-sd?-1:0,r>60?1:r<40?-1:0, last>ema(prices.slice(-45),5)?1:-1, last>ema(prices.slice(-65),13)?1:-1, last>prices.slice(-50).reduce((a,b)=>a+b,0)/50?1:-1];
 extra.forEach(vote);
 const total=buy+sell,net=buy-sell,side=net>=0?"BUY":"SELL",votes=Math.max(buy,sell),direction=votes>=40?side:"WAIT";
 return {name:asset.name,type:asset.type,price:last,direction,votes,buy,sell,rsi:r,ema:fast>slow?"BULLISH":"BEARISH",macd:macd>0?"BULLISH":"BEARISH",roc,prices};}
