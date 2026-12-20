@@ -464,40 +464,62 @@
   function updateTerminal() {
     const list=currentFeed(), last=list[list.length-1];
     const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
-    const raw=fresh ? analyze(list) : null;
-    const stable=stableSignals.get(currentKey());
-    const confirmed=!!stable && stable.direction!=="WAIT";
-    // Show a live preliminary direction as soon as the indicator threshold is met.
-    // Replace it with the five-tick confirmed direction when confirmation completes.
-    const a=!fresh ? null : (confirmed ? stable : raw);
-    const provisional=!!a && !confirmed && a.direction!=="WAIT";
+    const snapshot=requestedSignal && requestedSignal.key===currentKey() ? requestedSignal : null;
+    const a=snapshot ? snapshot.analysis : null;
+    const expired=!!snapshot && Date.now()>=snapshot.expiresAt;
+    const hasSignal=!!a && (a.direction==="UP"||a.direction==="DOWN");
+    const direction=hasSignal ? a.direction : "WAIT";
     const result=$("terminalResult");
     if(result){
-      const d=a?.direction || "WAIT", hasSignal=d==="UP"||d==="DOWN";
-      const label=hasSignal?(provisional?"ПРЕДВАРИТЕЛЬНЫЙ СИГНАЛ":"ПОДТВЕРЖДЁННЫЙ СИГНАЛ"):"ПОИСК СИГНАЛА";
-      const cls=d==="UP"?"up":d==="DOWN"?"down":"wait";
-      const small=!fresh
-        ?"Нет свежих котировок. Ожидаю подключение рыночного потока."
-        :provisional
-          ?"Направление по 26 индикаторам · требуется 5 последовательных подтверждений."
-          :confirmed
-            ?"Подтверждено 5 последовательными проверками · согласие "+a.voteStrength+"/100."
-            :safe(a?.reason || "Недостаточно данных для направления.");
-      result.innerHTML='<span class="terminal-result-label">'+label+' · '+safe(selected.symbol)+(selected.otc?' OTC':' FOREX')+'</span><strong class="terminal-'+cls+'">'+(d==="UP"?"▲ BUY":d==="DOWN"?"▼ SELL":"АНАЛИЗ...")+'</strong><small>'+small+'</small>';
+      let label="ОЖИДАЕТ НАЖАТИЯ", headline="АНАЛИЗ...", cls="wait", small="Нажми «Получить сигнал»: система зафиксирует один результат по 26 индикаторам.";
+      if(snapshot && !fresh){
+        label="НЕТ СВЕЖИХ КОТИРОВОК";
+        headline="АНАЛИЗ...";
+        small="Поток котировок устарел. Запроси новый сигнал после восстановления данных.";
+      } else if(snapshot && expired && hasSignal){
+        label="СРОК СИГНАЛА ИСТЁК";
+        headline="ИСТЁК";
+        small="Предыдущий сигнал "+(direction==="UP"?"BUY":"SELL")+" больше не актуален. Нажми кнопку для нового анализа.";
+      } else if(snapshot && hasSignal){
+        label="ЗАФИКСИРОВАННЫЙ СИГНАЛ";
+        headline=direction==="UP"?"▲ BUY":"▼ SELL";
+        cls=direction==="UP"?"up":"down";
+        small=(a.reason||"Подтверждённое направление")+". Сила: "+a.voteStrength+"/100 · цена входа: "+(snapshot.price==null?"—":priceFormat(snapshot.price))+" · действует до "+new Date(snapshot.expiresAt).toLocaleTimeString();
+      } else if(snapshot){
+        label="СИГНАЛ НЕ ПОДТВЕРЖДЁН";
+        headline="АНАЛИЗ...";
+        small=safe(a?.reason||"Недостаточно согласованных показаний. Не выдаю случайный BUY/SELL.");
+      }
+      result.innerHTML='<span class="terminal-result-label">'+label+' · '+safe(selected.symbol)+(selected.otc?' OTC':' FOREX')+'</span><strong class="terminal-'+cls+'">'+headline+'</strong><small>'+small+'</small>';
     }
     if($("panelLiveState"))$("panelLiveState").textContent=fresh?"LIVE DATA":"ОЖИДАНИЕ ДАННЫХ";
     if($("terminalChartTitle"))$("terminalChartTitle").textContent=selected.symbol+(selected.otc?' · OTC':' · FOREX');
     if($("terminalChartPrice"))$("terminalChartPrice").textContent='Цена: '+(last?priceFormat(last.price):'—');
-    if($("terminalSignalDetails"))$("terminalSignalDetails").textContent=!fresh?'Ожидание свежих котировок.':(provisional?'ПРЕДВАРИТЕЛЬНО · ':'')+a.reason+' · BUY '+a.buy+' / SELL '+a.sell+' · Группы BUY '+(a.upGroups||0)+' / SELL '+(a.downGroups||0)+' · Наблюдений: '+list.length+(provisional?' · Подтверждение 5 тиков':'');
-    if($("terminalIndicators"))$("terminalIndicators").innerHTML=!a?'<div class="indicator-summary">26 ИНДИКАТОРОВ · ОЖИДАНИЕ ДАННЫХ</div>':'<div class="indicator-summary">26 ИНДИКАТОРОВ · BUY '+a.buy+' / SELL '+a.sell+' / NEUTRAL '+(26-a.buy-a.sell)+'</div>'+((a.groups||[]).map(g=>'<div class="indicator-summary">'+safe(g.name)+' · BUY '+g.buy+' / SELL '+g.sell+' · '+g.direction+'</div>').join(''))+((a.indicators||[]).map(x=>'<div class="indicator-row"><span>'+safe(x.name)+'</span><b class="'+(x.vote===1?'up':x.vote===-1?'down':'wait')+'">'+(x.vote===1?'BUY':x.vote===-1?'SELL':'NEUTRAL')+'</b></div>').join(''));
-    if($("terminalForecast"))$("terminalForecast").textContent=!fresh?'Прогноз появится после восстановления свежего потока котировок.':a.direction==='WAIT'?'Нет подтверждённого направления. Ожидание достаточного согласия индикаторов.':(provisional?'Предварительный технический уклон: ':'Подтверждённый технический уклон: ')+(a.direction==='UP'?'вверх':'вниз')+'. '+a.reason+'. Оценка не является гарантией движения цены.';
+    if($("terminalSignalDetails")){
+      $("terminalSignalDetails").textContent=!snapshot
+        ?"Нажми «Получить сигнал», чтобы зафиксировать результат анализа выбранного актива."
+        :(!fresh?"Поток котировок устарел. Запроси новый сигнал."
+          :(expired?"Срок действия результата истёк. Предыдущий результат: "+(hasSignal?direction==="UP"?"BUY":"SELL":"без сигнала")+"."
+            :(hasSignal?(direction==="UP"?"BUY":"SELL")+" · "+a.reason+" · Сила "+a.voteStrength+"/100 · BUY "+a.buy+" / SELL "+a.sell+" · Группы BUY "+(a.upGroups||0)+" / SELL "+(a.downGroups||0)+" · Наблюдений "+snapshot.tickCount
+              :"Сигнал не подтверждён: "+(a?.reason||"недостаточно данных"))));
+    }
+    if($("terminalIndicators"))$("terminalIndicators").innerHTML=!snapshot
+      ?'<div class="indicator-summary">НАЖМИ «ПОЛУЧИТЬ СИГНАЛ» ДЛЯ АНАЛИЗА 26 ИНДИКАТОРОВ</div>'
+      :'<div class="indicator-summary">26 ИНДИКАТОРОВ · BUY '+a.buy+' / SELL '+a.sell+' / NEUTRAL '+(26-a.buy-a.sell)+'</div>'+((a.groups||[]).map(g=>'<div class="indicator-summary">'+safe(g.name)+' · BUY '+g.buy+' / SELL '+g.sell+' · '+g.direction+'</div>').join(''))+((a.indicators||[]).map(x=>'<div class="indicator-row"><span>'+safe(x.name)+'</span><b class="'+(x.vote===1?'up':x.vote===-1?'down':'wait')+'">'+(x.vote===1?'BUY':x.vote===-1?'SELL':'NEUTRAL')+'</b></div>').join(''));
+    if($("terminalForecast"))$("terminalForecast").textContent=!snapshot
+      ?"Прогноз появится после нажатия кнопки анализа."
+      :expired?"Срок действия сигнала истёк. Выполни новый анализ."
+        :!fresh?"Нет свежих котировок для проверки сигнала."
+          :hasSignal?(direction==="UP"?"BUY":"SELL")+" · "+a.reason+". Техническая оценка не гарантирует движение цены."
+            :"Нет подтверждённого направления. Не выдаю случайный сигнал.";
   }
   $("terminalAsset")?.addEventListener("change",e=>{const [symbol,otc]=e.target.value.split("|");selectInstrument(symbol,otc==="true");updateTerminal();});
   $("terminalExpiry")?.addEventListener("change",e=>{requestedSignal=null;if($("feedInterval")){$("feedInterval").value=e.target.value;$("feedInterval").dispatchEvent(new Event("change"));}updateTerminal();});
   $("getSignalBtn")?.addEventListener("click",()=>{
     const list=currentFeed(), analysis=analyzeStable(currentKey(),list), last=list[list.length-1];
     const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
-    requestedSignal={key:currentKey(),analysis:fresh?analysis:{...analysis,direction:"WAIT",voteStrength:0,reason:"Нет свежих котировок — запроси сигнал после восстановления потока"},price:fresh?last.price:null,tickCount:list.length,requestedAt:Date.now()};
+    const requestedAt=Date.now();
+    requestedSignal={key:currentKey(),analysis:fresh?analysis:{...analysis,direction:"WAIT",voteStrength:0,reason:"Нет свежих котировок — запроси сигнал после восстановления потока"},price:fresh?last.price:null,tickCount:list.length,requestedAt,expiresAt:requestedAt+expiryDuration()};
     updateTerminal();
     $("terminalResult")?.classList.add("terminal-flash");
     setTimeout(()=>$("terminalResult")?.classList.remove("terminal-flash"),450);
