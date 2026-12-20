@@ -186,8 +186,24 @@ app.get("/api/health", (_req, res) => {
 });
 
 const wss = new WebSocket.Server({ server, path: "/ws/market", maxPayload: 16 * 1024 });
+// Keep browser connections alive through idle periods and detect half-open sockets.
+const browserHeartbeat = setInterval(() => {
+  for (const client of clients) {
+    if (client.isAlive === false) {
+      console.warn("[WS] terminating stale browser connection");
+      client.terminate();
+      continue;
+    }
+    client.isAlive = false;
+    if (client.readyState === WebSocket.OPEN) client.ping();
+  }
+}, 25000);
+
 wss.on("connection", (client, request) => {
   console.log("[WS] browser connected", request.socket.remoteAddress || "unknown");
+  client.isAlive = true;
+  client.on("pong", () => { client.isAlive = true; });
+  client.on("error", (error) => console.warn("[WS] browser socket error", error.message));
   clients.add(client);
   sendJson(client, status());
 
@@ -223,7 +239,8 @@ wss.on("connection", (client, request) => {
     sendJson(client, { type: "error", code: "UNKNOWN_MESSAGE", message: "Supported messages: subscribe, unsubscribe." });
   });
 
-  client.on("close", () => {
+  client.on("close", (code, reason) => {
+    console.log("[WS] browser disconnected", code, reason.toString());
     clients.delete(client);
     subscriptions.delete(client);
     if (clients.size === 0) {
@@ -243,6 +260,7 @@ server.listen(PORT, "0.0.0.0", () => {
 });
 
 process.on("SIGTERM", () => {
+  clearInterval(browserHeartbeat);
   manuallyClosing = true;
   clearTimeout(reconnectTimer);
   if (upstream) upstream.close();
