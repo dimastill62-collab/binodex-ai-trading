@@ -45,13 +45,14 @@
         </section>
       </section>
 
-      <section class="view" id="view-terminal">\n      <section class="panel feed-panel" id="marketFeedPanel">
+      <section class="view" id="view-terminal">
+      <section class="panel feed-panel" id="marketFeedPanel">
         <div class="panel-head"><div><div class="eyebrow">LIVE DATA / WEBSOCKET</div><h3>Подключение рыночных данных</h3></div><span class="tag" id="feedState">DISCONNECTED</span></div>
         <p class="section-intro">Поток котировок Binodex через серверный WS-шлюз. После получения валидных цен они используются для свечей, индикаторов и сигналов выбранного инструмента.</p>
         <div class="feed-controls">
           <label>ИНСТРУМЕНТ<select id="feedSymbol"><option>USD/JPY</option><option>USD/CAD</option><option>EUR/USD</option><option>GBP/USD</option><option>EUR/JPY</option><option>AUD/USD</option><option>GBP/JPY</option><option>EUR/GBP</option><option>USD/CHF</option><option>NZD/USD</option></select></label>
           <label>ИНТЕРВАЛ<select id="feedInterval"><option>5s</option><option>10s</option><option>15s</option><option>30s</option><option>45s</option><option selected>1m</option><option>5m</option><option>15m</option></select></label>
-          <label class="feed-otc"><input id="feedOtc" type="checkbox" checked> OTC</label>
+          <label class="feed-otc"><input id="feedOtc" type="checkbox" checked> OTC</label><label class="feed-otc"><input id="feedAll" type="checkbox" checked> Сканировать список</label>
           <button class="primary-btn" id="feedConnect">Подключить WS</button>
           <button class="soft-btn" id="feedDisconnect" disabled>Отключить</button>
         </div>
