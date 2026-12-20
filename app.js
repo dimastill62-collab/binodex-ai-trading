@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const $ = (id) => document.getElementById(id);
-  const STORE = "binodex-live-terminal-v3";
+  const STORE = "binodex-live-terminal-v4";
   const symbols = [
     {symbol:"USD/JPY",type:"FOREX",otc:false},{symbol:"USD/CAD",type:"FOREX",otc:false},
     {symbol:"EUR/USD",type:"FOREX",otc:false},{symbol:"GBP/USD",type:"FOREX",otc:false},
@@ -20,6 +20,8 @@
   let running = false;
   let scanTimer = null;
   let pendingTrade = null;
+  let brokerBalanceSeen = false;
+  let brokerTradeIds = new Set();
   let lastTickAt = 0;
   const money = n => "$" + Number(n).toFixed(2);
   const keyOf = (s, otc) => s + (otc ? "|OTC" : "|FOREX");
@@ -70,6 +72,54 @@
     if (el) el.textContent = String(d.state || "WS").toUpperCase();
     updateLiveStatus();
   });
+  window.addEventListener("binodex:brokerstatus", e => {
+    const d=e.detail||{}, el=$("brokerState");
+    if(el)el.textContent=String(d.state||"unknown").toUpperCase();
+    if($("brokerConnect"))$("brokerConnect").disabled=d.state==="connected"||d.state==="connecting";
+    if($("brokerDisconnect"))$("brokerDisconnect").disabled=d.state!=="connected";
+    if(d.state!=="connected" && running) stopAgent("Торговый канал потерян. Автотрейдер остановлен; новые ордера не отправляются.");
+    if($("agentStatus") && d.message)$("agentStatus").textContent=d.message;
+  });
+  window.addEventListener("binodex:brokerbalance", e => {
+    const d=e.detail||{}, demo=d.demo||{};
+    const total=Number(demo.total), available=Number(demo.available), locked=Number(demo.locked);
+    if(Number.isFinite(total)){
+      if(!brokerBalanceSeen){sessionStart=total;brokerBalanceSeen=true;}
+      balance=total;renderStats();save();
+    }
+    if($("brokerBalance"))$("brokerBalance").textContent="DEMO: "+money(Number.isFinite(total)?total:0)+" · доступно "+money(Number.isFinite(available)?available:0)+" · заблокировано "+money(Number.isFinite(locked)?locked:0);
+  });
+  window.addEventListener("binodex:brokertradeopened", e => {
+    const d=e.detail||{}, t=d.trade||{};
+    if(pendingTrade && d.reqId===pendingTrade.reqId){pendingTrade.id=t.id;pendingTrade.opened=true;}
+    if($("agentStatus"))$("agentStatus").textContent="Брокер подтвердил открытие DEMO-сделки "+safe(t.pair?.coinName||t.pair?.symbolCoin||"")+" · "+safe(t.tradeType||"")+" · "+money(Number(t.amount)||0)+". Ожидание TRADE_CLOSED.";
+  });
+  window.addEventListener("binodex:brokertradeclosed", e => {
+    const t=e.detail?.trade||{};
+    if(!t.id||t.isDemo!==true||brokerTradeIds.has(t.id))return;
+    brokerTradeIds.add(t.id);
+    const result=Number(t.pnl);
+    const amount=Number(t.amount);
+    const asset=t.pair?.coinName||t.pair?.symbolCoin||"";
+    if(!Number.isFinite(result))return;
+    const demoBalance=Number(e.detail?.balance?.demo?.total);
+    if(Number.isFinite(demoBalance))balance=demoBalance;
+    trades.push({time:new Date(t.closingTime||Date.now()).toLocaleTimeString("ru-RU"),asset,side:t.tradeType,stake:Number.isFinite(amount)?amount:0,result,balance,entry:Number(t.openPrice),exit:Number(t.closingPrice),brokerId:t.id});
+    if(trades.length>300)trades=trades.slice(-300);
+    if(pendingTrade && pendingTrade.id===t.id)pendingTrade=null;
+    renderStats();renderHistory();save();
+    if($("agentStatus"))$("agentStatus").textContent="Сделка закрыта брокером. PnL "+(result>=0?"+":"")+money(result)+" · цена закрытия "+(Number.isFinite(Number(t.closingPrice))?priceFormat(Number(t.closingPrice)):"—")+".";
+    const target=Number($("target").value)||20,stop=Number($("stop").value)||15;
+    if(balance-sessionStart>=target)stopAgent("Достигнута цель прибыли по балансу брокера. Автотрейдер остановлен.");
+    else if(balance-sessionStart<=-stop)stopAgent("Достигнут лимит убытка по балансу брокера. Автотрейдер остановлен.");
+  });
+  window.addEventListener("binodex:brokererror", e => { if($("agentStatus"))$("agentStatus").textContent="Ошибка брокера: "+String(e.detail?.message||"неизвестная ошибка"); });
+  $("brokerConnect")?.addEventListener("click", async () => {
+    try { await window.BinodexBroker.connect(); }
+    catch(error) { if($("agentStatus"))$("agentStatus").textContent="Не удалось подключить брокер: "+error.message; }
+  });
+  $("brokerDisconnect")?.addEventListener("click", () => window.BinodexBroker.disconnect());
+
   function updateLiveStatus() {
     const list = currentFeed();
     const age = list.length ? Math.max(0, Date.now() - list[list.length - 1].time) : Infinity;
@@ -310,52 +360,42 @@
     if($("stopBtn"))$("stopBtn").disabled=true;
     if($("agentStatus"))$("agentStatus").textContent=message;
   }
-  function settleTrade() {
-    if(!pendingTrade)return;
-    const p=pendingTrade;pendingTrade=null;
-    const list=feeds.get(p.key)||[];const latest=list[list.length-1];
-    if(!latest || Date.now()-latest.time>30000) {
-      if($("agentStatus"))$("agentStatus").textContent="Сделка не рассчитана: поток котировок устарел. Результат не подменён.";
+  async function openDemoTrade() {
+    if(!running||pendingTrade)return;
+    if(!window.BinodexBroker?.isConnected()){
+      stopAgent("Торговый канал Binodex не подключён. Автотрейдер остановлен.");
       return;
     }
-    const up=latest.price>p.entry,down=latest.price<p.entry;
-    const won=(p.side==="UP"&&up)||(p.side==="DOWN"&&down);
-    const result=latest.price===p.entry?0:(won?p.stake*.78:-p.stake);
-    balance+=result;
-    trades.push({time:new Date().toLocaleTimeString("ru-RU"),asset:p.asset,side:p.side,stake:p.stake,result,balance,entry:p.entry,exit:latest.price});
-    if(trades.length>300)trades=trades.slice(-300);
-    renderStats();renderHistory();save();
-    if($("agentStatus"))$("agentStatus").textContent="Демо-сделка закрыта по WS-цене "+priceFormat(latest.price)+". Результат "+(result>=0?"+":"")+money(result)+".";
-    const target=Number($("target").value)||20,stop=Number($("stop").value)||15;
-    if(balance-sessionStart>=target)stopAgent("Достигнута цель прибыли. Автотрейдер остановлен.");
-    else if(balance-sessionStart<=-stop)stopAgent("Достигнут лимит убытка. Автотрейдер остановлен.");
-  }
-  function openDemoTrade() {
-    if(!running||pendingTrade)return;
     const stake=Math.max(1,Math.min(100,Number($("stake").value)||5));
     const max=Math.max(1,Number($("maxTrades").value)||5);
-    if(trades.length>=max){stopAgent("Достигнут лимит демо-сделок.");return;}
-    if(balance<stake){stopAgent("Недостаточно демо-баланса.");return;}
+    if(trades.length+(pendingTrade?1:0)>=max){stopAgent("Достигнут лимит DEMO-сделок.");return;}
+    if(balance<stake){stopAgent("Недостаточно доступного демо-баланса брокера.");return;}
     const fresh=s=>{const list=feeds.get(keyOf(s.symbol,s.otc))||[];const last=list[list.length-1];return last&&Date.now()-last.time<=15000;};
     const candidates=signals.filter(s=>s.direction!=="WAIT"&&s.count>=35&&fresh(s));
     const best=$("autoMarket").checked?candidates[0]:candidates.find(s=>s.symbol===selected.symbol&&s.otc===selected.otc);
-    if(!best){
-      if($("agentStatus"))$("agentStatus").textContent="Вход пропущен: нет свежего инструмента с подтверждённым сигналом.";
-      return;
-    }
+    if(!best){if($("agentStatus"))$("agentStatus").textContent="Вход пропущен: нет свежего инструмента с подтверждённым сигналом.";return;}
     const list=feeds.get(keyOf(best.symbol,best.otc))||[],latest=list[list.length-1];
-    pendingTrade={key:keyOf(best.symbol,best.otc),asset:best.symbol+(best.otc?" OTC":" FOREX"),side:best.direction,entry:latest.price,stake,expires:Date.now()+expiryMs()};
-    if($("agentStatus"))$("agentStatus").textContent="Демо-сделка открыта по WS "+priceFormat(latest.price)+" · "+best.direction+". Ожидание экспирации.";
-    setTimeout(()=>{if(pendingTrade&&pendingTrade.expires<=Date.now()){settleTrade();}},expiryMs()+100);
+    const reqId=crypto.randomUUID?crypto.randomUUID():"bd-"+Date.now()+"-"+Math.random().toString(16).slice(2);
+    pendingTrade={reqId,id:null,key:keyOf(best.symbol,best.otc),asset:best.symbol+(best.otc?"-OTC":""),side:best.direction,entry:latest.price,stake};
+    if($("agentStatus"))$("agentStatus").textContent="Отправляю DEMO-ордер брокеру: "+best.symbol+" "+best.direction+" · "+money(stake)+".";
+    try{
+      const response=await window.BinodexBroker.openTrade({reqId,pair:best.symbol+(best.otc?"-OTC":""),side:best.direction,amount:stake,openPrice:latest.price,expiryMs:expiryMs()});
+      if(pendingTrade&&pendingTrade.reqId===reqId){pendingTrade.id=response.trade.id;pendingTrade.opened=true;}
+    }catch(error){
+      if(pendingTrade&&pendingTrade.reqId===reqId)pendingTrade=null;
+      if($("agentStatus"))$("agentStatus").textContent="Брокер не подтвердил сделку: "+error.message+" Новая попытка не выполняется автоматически.";
+      stopAgent("Ордер не подтверждён. Автотрейдер остановлен во избежание дублирования.");
+    }
   }
   function startAgent() {
     if(running)return;
     const ready=signals.some(s=>s.count>=35&&s.direction!=="WAIT"&&(feeds.get(keyOf(s.symbol,s.otc))||[]).length>0);
-    if(!ready){$("agentStatus").textContent="Нельзя запускать: подключите WS и накопите минимум 35 ценовых обновлений с подтверждённым сигналом.";return;}
+    if(!window.BinodexBroker?.isConnected()){$("agentStatus").textContent="Сначала подключите авторизованный торговый WebSocket Binodex.";return;}
+    if(!ready){$("agentStatus").textContent="Нельзя запускать: подключите рыночный WS и накопите минимум 35 ценовых обновлений с подтверждённым сигналом.";return;}
     const target=Number($("target").value),stop=Number($("stop").value);
     if(!Number.isFinite(target)||target<=0||!Number.isFinite(stop)||stop<=0){$("agentStatus").textContent="Проверьте лимиты прибыли и убытка.";return;}
     running=true;$("startBtn").disabled=true;$("stopBtn").disabled=false;
-    $("agentStatus").textContent="Автотрейдер активен в демо-режиме на WS-котировках. Брокерские ордера не отправляются.";
+    $("agentStatus").textContent="DEMO-автотрейдер активен. Ордера отправляются брокеру; итог берётся только из TRADE_CLOSED.";
     openDemoTrade();
     scanTimer=setInterval(()=>{if(!pendingTrade)openDemoTrade();},2000);
   }
