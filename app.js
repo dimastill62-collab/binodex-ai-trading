@@ -170,7 +170,7 @@
     return out;
   }
   function analyze(list) {
-    if (!list || list.length < 35) return {direction:"WAIT",votes:0,buy:0,sell:0,voteStrength:0,reason:"Нужно минимум 35 ценовых обновлений",rsi:null,atr:null,prices:[]};
+    if (!list || list.length < 55) return {direction:"WAIT",votes:0,buy:0,sell:0,voteStrength:0,reason:"Нужно минимум 55 ценовых обновлений",rsi:null,atr:null,prices:[]};
     const prices=list.map(x=>x.price);
     const last=prices[prices.length-1];
     const e9=ema(prices.slice(-90),9), e21=ema(prices.slice(-120),21), e50=ema(prices.slice(-180),50);
@@ -276,7 +276,7 @@
   }
   function renderSentiment() {
     const el=$("sentimentOverview"); if(!el)return;
-    const ready=signals.filter(x=>x.count>=35&&x.fresh);
+    const ready=signals.filter(x=>x.count>=55&&x.fresh);
     const up=ready.filter(x=>x.direction==="UP").length,down=ready.filter(x=>x.direction==="DOWN").length,wait=signals.length-ready.length;
     const mood=ready.length?(up>down?"BULLISH":down>up?"BEARISH":"NEUTRAL"):"WAITING FOR DATA";
     el.innerHTML='<div class="sentiment-tile"><b>'+mood+'</b><small>Только инструменты с достаточной историей</small></div><div class="sentiment-tile"><b>'+up+' / '+down+'</b><small>UP / DOWN сигналов</small></div><div class="sentiment-tile"><b>'+wait+'</b><small>Инструментов без достаточной истории</small></div>';
@@ -400,7 +400,7 @@
     if(trades.length+(pendingTrade?1:0)>=max){stopAgent("Достигнут лимит DEMO-сделок.");return;}
     if(brokerAvailable<stake){stopAgent("Недостаточно доступного демо-баланса брокера. Доступно "+money(brokerAvailable)+".");return;}
     const fresh=s=>{const list=feeds.get(keyOf(s.symbol,s.otc))||[];const last=list[list.length-1];return last&&Date.now()-last.time<=Math.max(15000,intervalMs()*2);};
-    const candidates=signals.filter(s=>s.direction!=="WAIT"&&s.count>=35&&fresh(s));
+    const candidates=signals.filter(s=>s.direction!=="WAIT"&&s.count>=55&&fresh(s));
     const best=$("autoMarket").checked?candidates[0]:candidates.find(s=>s.symbol===selected.symbol&&s.otc===selected.otc);
     if(!best){if($("agentStatus"))$("agentStatus").textContent="Вход пропущен: нет свежего инструмента с подтверждённым сигналом.";return;}
     const list=feeds.get(keyOf(best.symbol,best.otc))||[],latest=list[list.length-1];
@@ -422,10 +422,10 @@
   }
   function startAgent() {
     if(running)return;
-    const ready=signals.some(s=>{const list=feeds.get(keyOf(s.symbol,s.otc))||[];const last=list[list.length-1];return s.count>=35&&s.direction!=="WAIT"&&!!last&&Date.now()-last.time<=Math.max(15000,intervalMs()*2);});
+    const ready=signals.some(s=>{const list=feeds.get(keyOf(s.symbol,s.otc))||[];const last=list[list.length-1];return s.count>=55&&s.direction!=="WAIT"&&!!last&&Date.now()-last.time<=Math.max(15000,intervalMs()*2);});
     if(pendingTrade){$("agentStatus").textContent="Есть ордер с неизвестным или незавершённым статусом. Сначала сверьте историю DEMO-счёта брокера и снимите блокировку.";if($("brokerReconcile"))$("brokerReconcile").hidden=false;return;}
     if(!window.BinodexBroker?.isConnected()){$("agentStatus").textContent="Сначала подключите авторизованный торговый WebSocket Binodex.";return;}
-    if(!ready){$("agentStatus").textContent="Нельзя запускать: подключите рыночный WS и накопите минимум 35 ценовых обновлений с подтверждённым сигналом.";return;}
+    if(!ready){$("agentStatus").textContent="Нельзя запускать: подключите рыночный WS и накопите минимум 55 ценовых обновлений с подтверждённым сигналом.";return;}
     const target=Number($("target").value),stop=Number($("stop").value);
     if(!Number.isFinite(target)||target<=0||!Number.isFinite(stop)||stop<=0){$("agentStatus").textContent="Проверьте лимиты прибыли и убытка.";return;}
     running=true;$("startBtn").disabled=true;$("stopBtn").disabled=false;
@@ -441,7 +441,7 @@
     let wins=0,losses=0,skips=0;
     // Walk-forward: build each signal only from prices available at entry, then score at expiry.
     // Test windows do not overlap, preventing hundreds of near-identical ticks from inflating the sample.
-    let i=35;
+    let i=55;
     while(i<list.length-1){
       let j=i+1;
       while(j<list.length && list[j].time-list[i].time<horizon)j++;
@@ -454,7 +454,7 @@
       i=j;
     }
     const total=wins+losses,rate=total?wins/total*100:0;
-    const minutes=Math.max(0,(list[list.length-1].time-list[35].time)/60000);
+    const minutes=Math.max(0,(list[list.length-1].time-list[55].time)/60000);
     $("backtestResult").innerHTML='<div class="backtest-grid"><div><small>НЕПЕРЕСЕКАЮЩИЕСЯ ТЕСТЫ</small><b>'+total+'</b></div><div><small>ВЕРНО / НЕВЕРНО</small><b>'+wins+' / '+losses+'</b></div><div><small>HIT RATE</small><b>'+rate.toFixed(1)+'%</b></div><div><small>ПРОПУСКИ</small><b>'+skips+'</b></div></div><p>Walk-forward на '+Math.round(horizon/1000)+' сек. экспирации · окно истории около '+minutes.toFixed(1)+' мин. Сигнал считается только по прошлым тикам, результат — по цене на экспирации. Это исследовательская оценка на текущей выборке, не прогноз; спред, payout и задержка исполнения не моделируются.</p>';
   }
   function selectInstrument(symbol,otc) {
