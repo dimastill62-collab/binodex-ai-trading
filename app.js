@@ -388,6 +388,8 @@
   $("chartRefreshBtn")?.addEventListener("click",renderChart);
   $("scanBtn")?.addEventListener("click",scan);
   $("backtestBtn")?.addEventListener("click",runBacktest);
+  $("strategySelect")?.addEventListener("change",scan);
+  $("strategyThreshold")?.addEventListener("change",scan);
   $("startBtn")?.addEventListener("click",startAgent);
   $("stopBtn")?.addEventListener("click",()=>stopAgent("Автотрейдер остановлен пользователем."));
   $("resetBtn")?.addEventListener("click",()=>{
