@@ -168,3 +168,14 @@ footer{color:#8492a0}.chart-panel canvas{background:#fbfcfd;border:1px solid #e8
 
 .volatility-panel .panel-head h3,.strategy-lab .panel-head h3{margin:4px 0}
 .news-item time{margin-left:auto}
+
+
+.calendar-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}
+.calendar-feed{display:grid;gap:8px}
+.calendar-item{display:grid;grid-template-columns:150px minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px 16px;border:1px solid #e3e9ee;border-radius:10px;background:#fff}
+.calendar-event-time{font:10px 'DM Mono';color:#6e8090}
+.calendar-event-main b{display:block;color:#30485c;font-size:12px}
+.calendar-event-main small{display:block;color:#81909d;font-size:10px;margin-top:5px}
+.impact{padding:5px 8px;border-radius:6px;font:9px 'DM Mono';white-space:nowrap}
+.impact.high{background:#fae9eb;color:#b24f5b}.impact.medium{background:#fbf1df;color:#9a6a22}.impact.low{background:#edf2f5;color:#6d7f8e}.impact.holiday{background:#e9edf4;color:#63748b}
+@media(max-width:650px){.calendar-item{grid-template-columns:1fr auto;gap:7px}.calendar-event-time{grid-column:1/-1}}
