@@ -18,6 +18,8 @@ app.use(express.static(path.join(__dirname), { extensions: ["html"] }));
 const server = http.createServer(app);
 const clients = new Set();
 const subscriptions = new Map();
+// Keep the most recently requested market set across browser tab disconnects.
+let retainedSubscriptions = [];
 let upstream = null;
 let upstreamState = "disconnected";
 let reconnectTimer = null;
@@ -57,6 +59,7 @@ function broadcast(payload) {
 
 function desiredSubscriptions() {
   const unique = new Map();
+  for (const sub of retainedSubscriptions) unique.set([sub.symbol, sub.interval, sub.otc].join("|"), sub);
   for (const entry of subscriptions.values()) {
     const list = Array.isArray(entry) ? entry : [entry];
     for (const sub of list) unique.set([sub.symbol, sub.interval, sub.otc].join("|"), sub);
@@ -340,6 +343,7 @@ wss.on("connection", (client, request) => {
         return;
       }
       subscriptions.set(client, [sub]);
+      retainedSubscriptions = [sub];
       console.log("[WS] subscription requested", sub);
       if (!upstream || upstream.readyState === WebSocket.CLOSED) connectUpstream();
       else if (upstreamState === "connected") sendUpstreamSubscription(sub);
@@ -355,6 +359,7 @@ wss.on("connection", (client, request) => {
         return;
       }
       subscriptions.set(client, list);
+      retainedSubscriptions = list;
       console.log("[WS] multi-subscription requested", list);
       if (!upstream || upstream.readyState === WebSocket.CLOSED) connectUpstream();
       else if (upstreamState === "connected") list.forEach(sendUpstreamSubscription);
