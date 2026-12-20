@@ -1,5 +1,6 @@
 "use strict";
 
+const crypto = require("node:crypto");
 const http = require("node:http");
 const path = require("node:path");
 const express = require("express");
@@ -13,6 +14,7 @@ const SYMBOL_PATTERN = /^[A-Z0-9._-]{3,24}\/?[A-Z0-9._-]{0,12}(-OTC)?$/;
 
 const app = express();
 app.disable("x-powered-by");
+app.use(express.json({ limit: "16kb" }));
 app.use(express.static(path.join(__dirname), { extensions: ["html"] }));
 
 const server = http.createServer(app);
@@ -240,6 +242,41 @@ function validSubscription(message) {
   if (!SYMBOL_PATTERN.test(symbol) || !ALLOWED_INTERVALS.has(interval)) return null;
   return { symbol, interval, otc };
 }
+
+
+function validateTelegramInitData(initData, botToken) {
+  if (typeof initData !== "string" || !initData || initData.length > 12000) return null;
+  const params = new URLSearchParams(initData);
+  const receivedHash = params.get("hash");
+  if (!receivedHash || !/^[a-f0-9]{64}$/i.test(receivedHash)) return null;
+  const authDate = Number(params.get("auth_date"));
+  const now = Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(authDate) || authDate > now + 60 || now - authDate > 86400) return null;
+
+  const dataCheckString = [...params.entries()]
+    .filter(([key]) => key !== "hash")
+    .map(([key, value]) => `${key}=${value}`)
+    .sort()
+    .join("\n");
+  const secretKey = crypto.createHmac("sha256", "WebAppData").update(botToken).digest();
+  const calculatedHash = crypto.createHmac("sha256", secretKey).update(dataCheckString).digest();
+  const providedHash = Buffer.from(receivedHash, "hex");
+  if (providedHash.length !== calculatedHash.length || !crypto.timingSafeEqual(providedHash, calculatedHash)) return null;
+
+  let user = null;
+  try { user = JSON.parse(params.get("user") || "null"); } catch { return null; }
+  if (!user || !Number.isSafeInteger(user.id)) return null;
+  return { id: user.id, first_name: String(user.first_name || "").slice(0, 64), username: String(user.username || "").slice(0, 64), language_code: String(user.language_code || "").slice(0, 12) };
+}
+
+app.post("/api/telegram/auth", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken) return res.status(503).json({ ok: false, code: "TELEGRAM_NOT_CONFIGURED", message: "Telegram authentication is not configured yet." });
+  const user = validateTelegramInitData(req.body?.initData, botToken);
+  if (!user) return res.status(401).json({ ok: false, code: "INVALID_TELEGRAM_INIT_DATA", message: "Telegram session is invalid or expired." });
+  res.json({ ok: true, user });
+});
 
 app.get("/api/health", (_req, res) => {
   res.set("Access-Control-Allow-Origin", "*");
