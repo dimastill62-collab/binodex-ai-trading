@@ -164,3 +164,7 @@ footer{color:#8492a0}.chart-panel canvas{background:#fbfcfd;border:1px solid #e8
 .news-item p{margin:0;color:#718191;font-size:11px;line-height:1.6}
 .news-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#8291a0;font:9px 'DM Mono';text-transform:uppercase;letter-spacing:.5px}
 .news-meta span{padding:4px 7px;border-radius:5px;background:#edf3f7}
+
+
+.volatility-panel .panel-head h3,.strategy-lab .panel-head h3{margin:4px 0}
+.news-item time{margin-left:auto}
