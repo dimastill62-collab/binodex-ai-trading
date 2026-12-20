@@ -36,13 +36,14 @@
       </div>
       <div class="terminal-result" id="terminalResult"><span class="terminal-result-label">СИГНАЛ</span><strong class="terminal-wait">WAIT</strong><small>Выбери актив и дождись свежих котировок</small></div>
       <div class="terminal-tabs" role="tablist" aria-label="Инструменты анализа">
-        <button type="button" class="terminal-tab active" data-tab="chart">График</button><button type="button" class="terminal-tab" data-tab="signal">Сигнал</button><button type="button" class="terminal-tab" data-tab="indicators">Индикаторы</button><button type="button" class="terminal-tab" data-tab="forecast">Прогноз</button><button type="button" class="terminal-tab" data-tab="calendar">Календарь</button>
+        <button type="button" class="terminal-tab active" data-tab="chart">График</button><button type="button" class="terminal-tab" data-tab="signal">Сигнал</button><button type="button" class="terminal-tab" data-tab="indicators">Индикаторы</button><button type="button" class="terminal-tab" data-tab="forecast">Прогноз</button><button type="button" class="terminal-tab" data-tab="calendar">Календарь</button><button type="button" class="terminal-tab" data-tab="journal">Статистика</button>
       </div>
       <div class="terminal-tab-content active" data-pane="chart"><div class="terminal-chart-meta"><b id="terminalChartTitle">USD/JPY · OTC</b><span id="terminalChartPrice">Цена: —</span></div><canvas id="candleChart" width="900" height="320" aria-label="График цены"></canvas></div>
       <div class="terminal-tab-content" data-pane="signal"><div id="terminalSignalDetails" class="terminal-details">Нажми «Получить сигнал» после накопления котировок.</div></div>
       <div class="terminal-tab-content" data-pane="indicators"><div class="terminal-metrics" id="terminalIndicators"><div>EMA 9/21 <b>—</b></div><div>RSI 14 <b>—</b></div><div>Импульс <b>—</b></div><div>ATR <b>—</b></div></div></div>
       <div class="terminal-tab-content" data-pane="forecast"><div class="terminal-details" id="terminalForecast">Прогноз будет доступен после накопления истории. Это техническая оценка, не гарантия результата.</div></div>
       <div class="terminal-tab-content" data-pane="calendar"><div class="terminal-details" id="terminalCalendar">Загрузка экономического календаря…</div></div>
+      <div class="terminal-tab-content" data-pane="journal"><div class="terminal-details" id="journalContent">Сбор статистики начнётся после подтверждения сигналов.</div></div>
       <p class="terminal-footnote">Сигнал рассчитывается по полученным рыночным тикам. Если поток не поддерживает выбранный актив, система покажет WAIT, а не выдуманную котировку. Сигналы не гарантируют прибыль.</p>
     </section>
     <section class="signal-summary" aria-label="Сводка сигналов">
@@ -74,7 +75,7 @@
     </section>
     <footer class="signals-footer"><span>BINO<span>DEX</span> SIGNALS</span><span>MARKET DATA · READ ONLY · NO AUTO TRADING</span></footer>
   </main>
-  <script src="app.js?v=20261220-signals2"></script>
+  <script src="app.js?v=20261220-journal1"></script>
   <script src="market-feed.js?v=20261220-signals2"></script>
   <script src="telegram-miniapp.js?v=20261220-telegram1"></script>
 </body>
