@@ -463,25 +463,33 @@
 
   function updateTerminal() {
     const list=currentFeed(), last=list[list.length-1];
-    const hasRequest=!!requestedSignal && requestedSignal.key===currentKey();
-    const requestFresh=hasRequest && !!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
-    const requestStale=hasRequest && !requestFresh;
-    const a=requestFresh ? requestedSignal.analysis : null;
+    const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
+    const raw=fresh ? analyze(list) : null;
+    const stable=stableSignals.get(currentKey());
+    const confirmed=!!stable && stable.direction!=="WAIT";
+    // Show a live preliminary direction as soon as the indicator threshold is met.
+    // Replace it with the five-tick confirmed direction when confirmation completes.
+    const a=!fresh ? null : (confirmed ? stable : raw);
+    const provisional=!!a && !confirmed && a.direction!=="WAIT";
     const result=$("terminalResult");
     if(result){
-      if(requestStale) result.innerHTML='<span class="terminal-result-label">СИГНАЛ · '+safe(selected.symbol)+(selected.otc?' OTC':' FOREX')+'</span><strong class="terminal-wait">WAIT · ДАННЫЕ УСТАРЕЛИ</strong><small>Последняя котировка больше не свежая. Нажми «Получить сигнал» после восстановления потока.</small>';
-      else if(!a) result.innerHTML='<span class="terminal-result-label">СИГНАЛ · '+safe(selected.symbol)+(selected.otc?' OTC':' FOREX')+'</span><strong class="terminal-wait">ОЖИДАЕТ НАЖАТИЯ</strong><small>Нажми «Получить сигнал», чтобы выполнить анализ текущих котировок</small>';
-      else {
-        const d=a.direction,cls=d==="UP"?"up":d==="DOWN"?"down":"wait";
-        result.innerHTML='<span class="terminal-result-label">СИГНАЛ · '+safe(selected.symbol)+(selected.otc?' OTC':' FOREX')+'</span><strong class="terminal-'+cls+'">'+(d==="UP"?"▲ BUY":d==="DOWN"?"▼ SELL":"WAIT")+'</strong><small>Цена на момент запроса '+(requestedSignal.price?priceFormat(requestedSignal.price):'—')+' · '+requestedSignal.tickCount+' тиков · '+(d==="WAIT"?safe(a.reason):'Согласие '+a.voteStrength+'/100')+'</small>';
-      }
+      const label=provisional?"ПРЕДВАРИТЕЛЬНЫЙ СИГНАЛ":confirmed?"ПОДТВЕРЖДЁННЫЙ СИГНАЛ":"СИГНАЛ";
+      const d=a?.direction || "WAIT", cls=d==="UP"?"up":d==="DOWN"?"down":"wait";
+      const small=!fresh
+        ?"Нет свежих котировок. Ожидаю подключение рыночного потока."
+        :provisional
+          ?"Направление по 26 индикаторам · требуется 5 последовательных подтверждений."
+          :confirmed
+            ?"Подтверждено 5 последовательными проверками · согласие "+a.voteStrength+"/100."
+            :safe(a?.reason || "Недостаточно данных для направления.");
+      result.innerHTML='<span class="terminal-result-label">'+label+' · '+safe(selected.symbol)+(selected.otc?' OTC':' FOREX')+'</span><strong class="terminal-'+cls+'">'+(d==="UP"?"▲ BUY":d==="DOWN"?"▼ SELL":"WAIT")+'</strong><small>'+small+'</small>';
     }
-    if($("panelLiveState"))$("panelLiveState").textContent=last&&Date.now()-last.time<Math.max(15000,intervalMs()*2)?"LIVE DATA":"ОЖИДАНИЕ ДАННЫХ";
+    if($("panelLiveState"))$("panelLiveState").textContent=fresh?"LIVE DATA":"ОЖИДАНИЕ ДАННЫХ";
     if($("terminalChartTitle"))$("terminalChartTitle").textContent=selected.symbol+(selected.otc?' · OTC':' · FOREX');
     if($("terminalChartPrice"))$("terminalChartPrice").textContent='Цена: '+(last?priceFormat(last.price):'—');
-    if($("terminalSignalDetails"))$("terminalSignalDetails").textContent=requestStale?'Последний запрос больше не действителен: поток котировок устарел. Дождись LIVE DATA и запроси новый сигнал.':!a?'Нажми «Получить сигнал». Анализ будет выполнен по последним котировкам.':a.reason+' · BUY '+a.buy+' / SELL '+a.sell+' · Группы BUY '+(a.upGroups||0)+' / SELL '+(a.downGroups||0)+' · Наблюдений: '+requestedSignal.tickCount;
-    if($("terminalIndicators"))$("terminalIndicators").innerHTML=!a?'<div class="indicator-summary">26 ИНДИКАТОРОВ · ОЖИДАНИЕ ЗАПРОСА</div>':'<div class="indicator-summary">26 ИНДИКАТОРОВ · BUY '+a.buy+' / SELL '+a.sell+' / NEUTRAL '+(26-a.buy-a.sell)+'</div>'+((a.groups||[]).map(g=>'<div class="indicator-summary">'+safe(g.name)+' · BUY '+g.buy+' / SELL '+g.sell+' · '+g.direction+'</div>').join(''))+((a.indicators||[]).map(x=>'<div class="indicator-row"><span>'+safe(x.name)+'</span><b class="'+(x.vote===1?'up':x.vote===-1?'down':'wait')+'">'+(x.vote===1?'BUY':x.vote===-1?'SELL':'NEUTRAL')+'</b></div>').join(''));
-    if($("terminalForecast"))$("terminalForecast").textContent=!a?'Прогноз появится после нажатия «Получить сигнал».':a.direction==='WAIT'?'Нет подтверждённого направления. Прогноз не строится до появления достаточной истории.':'Технический уклон: '+(a.direction==='UP'?'вверх':'вниз')+'. '+a.reason+'. Оценка не является гарантией движения цены.';
+    if($("terminalSignalDetails"))$("terminalSignalDetails").textContent=!fresh?'Ожидание свежих котировок.':(provisional?'ПРЕДВАРИТЕЛЬНО · ':'')+a.reason+' · BUY '+a.buy+' / SELL '+a.sell+' · Группы BUY '+(a.upGroups||0)+' / SELL '+(a.downGroups||0)+' · Наблюдений: '+list.length+(provisional?' · Подтверждение 5 тиков':'');
+    if($("terminalIndicators"))$("terminalIndicators").innerHTML=!a?'<div class="indicator-summary">26 ИНДИКАТОРОВ · ОЖИДАНИЕ ДАННЫХ</div>':'<div class="indicator-summary">26 ИНДИКАТОРОВ · BUY '+a.buy+' / SELL '+a.sell+' / NEUTRAL '+(26-a.buy-a.sell)+'</div>'+((a.groups||[]).map(g=>'<div class="indicator-summary">'+safe(g.name)+' · BUY '+g.buy+' / SELL '+g.sell+' · '+g.direction+'</div>').join(''))+((a.indicators||[]).map(x=>'<div class="indicator-row"><span>'+safe(x.name)+'</span><b class="'+(x.vote===1?'up':x.vote===-1?'down':'wait')+'">'+(x.vote===1?'BUY':x.vote===-1?'SELL':'NEUTRAL')+'</b></div>').join(''));
+    if($("terminalForecast"))$("terminalForecast").textContent=!fresh?'Прогноз появится после восстановления свежего потока котировок.':a.direction==='WAIT'?'Нет подтверждённого направления. Ожидание достаточного согласия индикаторов.':(provisional?'Предварительный технический уклон: ':'Подтверждённый технический уклон: ')+(a.direction==='UP'?'вверх':'вниз')+'. '+a.reason+'. Оценка не является гарантией движения цены.';
   }
   $("terminalAsset")?.addEventListener("change",e=>{const [symbol,otc]=e.target.value.split("|");selectInstrument(symbol,otc==="true");updateTerminal();});
   $("terminalExpiry")?.addEventListener("change",e=>{requestedSignal=null;if($("feedInterval")){$("feedInterval").value=e.target.value;$("feedInterval").dispatchEvent(new Event("change"));}updateTerminal();});
