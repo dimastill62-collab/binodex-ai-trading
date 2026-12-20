@@ -23,6 +23,11 @@ let upstreamState = "disconnected";
 let reconnectTimer = null;
 let reconnectDelay = 1000;
 let manuallyClosing = false;
+let lastUpstreamMessageAt = null;
+let lastTickAt = null;
+let upstreamFrameCount = 0;
+let tickFrameCount = 0;
+let diagnosticFramesLogged = 0;
 
 function sendJson(socket, payload) {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
@@ -35,7 +40,11 @@ function status() {
     state: upstreamState,
     connectedClients: clients.size,
     activeSubscriptions: subscriptions.size,
-    execution: "disabled"
+    execution: "disabled",
+    lastUpstreamMessageAt,
+    lastTickAt,
+    upstreamFrameCount,
+    tickFrameCount
   };
 }
 
@@ -64,6 +73,7 @@ function sendUpstreamSubscription(sub) {
     otc: sub.otc
   }]);
   upstream.send(packet);
+  console.log("[UPSTREAM] SUBSCRIBE sent", JSON.stringify(sub));
 }
 
 function subscribeAll() {
@@ -111,6 +121,12 @@ function connectUpstream() {
 
   socket.on("message", (raw) => {
     const packet = raw.toString();
+    lastUpstreamMessageAt = Date.now();
+    upstreamFrameCount += 1;
+    if (diagnosticFramesLogged < 8) {
+      diagnosticFramesLogged += 1;
+      console.log("[UPSTREAM] inbound frame", diagnosticFramesLogged, packet.slice(0, 500));
+    }
 
     // Engine.IO open packet. Socket.IO namespace join follows the transport handshake.
     if (packet.startsWith("0")) {
@@ -126,6 +142,7 @@ function connectUpstream() {
     if (packet.startsWith("40/graphic")) {
       namespaceJoined = true;
       console.log("[UPSTREAM] /graphic namespace connected");
+      diagnosticFramesLogged = 0;
       upstreamState = "connected";
       reconnectDelay = 1000;
       broadcast(status());
@@ -133,14 +150,26 @@ function connectUpstream() {
       return;
     }
     if (packet.startsWith("41")) {
+      namespaceJoined = false;
       upstreamState = "disconnected";
-      broadcast({ ...status(), message: "Upstream namespace closed." });
+      console.warn("[UPSTREAM] namespace disconnect received", packet.slice(0, 300));
+      broadcast({ ...status(), message: "Upstream namespace closed; reconnecting." });
+      if (socket.readyState === WebSocket.OPEN) socket.close(4001, "Namespace disconnected");
       return;
     }
     if (packet.startsWith("42/graphic,")) {
       const encoded = packet.slice("42/graphic,".length);
       try {
         const event = JSON.parse(encoded);
+        const eventText = JSON.stringify(event);
+        if (/price|close|last|rate|tick|candle/i.test(eventText)) {
+          tickFrameCount += 1;
+          lastTickAt = Date.now();
+        }
+        if (diagnosticFramesLogged < 12) {
+          diagnosticFramesLogged += 1;
+          console.log("[UPSTREAM] graphic event", eventText.slice(0, 500));
+        }
         broadcast({
           type: "upstream-event",
           namespace: "/graphic",
@@ -154,7 +183,11 @@ function connectUpstream() {
     }
     // Keep unclassified protocol frames observable for diagnostics, without treating them as prices.
     if (!packet.startsWith("3") && !packet.startsWith("4")) {
-      broadcast({ type: "upstream-raw", packet, receivedAt: Date.now() });
+      if (diagnosticFramesLogged < 12) {
+        diagnosticFramesLogged += 1;
+        console.log("[UPSTREAM] unclassified frame", packet.slice(0, 500));
+      }
+      broadcast({ type: "upstream-raw", packet: packet.slice(0, 1000), receivedAt: Date.now() });
     }
   });
 
