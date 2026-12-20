@@ -53,13 +53,31 @@
     $("feedLog").textContent = lastLog.slice(0, 5000);
   }
 
+  function buildSubscription() {
+    const interval = $("feedInterval").value;
+    const otc = $("feedOtc").checked;
+    if ($("feedAll") && $("feedAll").checked) {
+      const symbols = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
+      return { type: "subscribe_many", subscriptions: symbols.map(symbol => ({ symbol, interval, otc })) };
+    }
+    return { type: "subscribe", symbol: $("feedSymbol").value, interval, otc };
+  }
+
+  function sendSubscription() {
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      const message = buildSubscription();
+      socket.send(JSON.stringify(message));
+      log({ sent: message, at: new Date().toISOString() });
+    }
+  }
+
   function setButtons(connected) {
     $("feedConnect").disabled = connected;
     $("feedDisconnect").disabled = !connected;
   }
 
   setStatus("ready", "Модуль подключения загружен. Нажмите «Подключить WS».");
-  log("Модуль market-feed.js загружен (build 20261220-5, live tick bridge).");
+  log("Модуль market-feed.js загружен (build 20261220-6, multi-market live tick bridge).");
 
   async function connect() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
@@ -89,12 +107,7 @@
     const connectWatchdog = setTimeout(() => { if (socket && socket.readyState === WebSocket.CONNECTING) { setStatus("timeout", "Сервер не ответил за 12 секунд. Проверьте доступность Render."); log("Тайм-аут подключения к шлюзу."); setButtons(false); } }, 12000);
     socket.addEventListener("open", () => {
       clearTimeout(connectWatchdog);
-      const message = {
-        type: "subscribe",
-        symbol: $("feedSymbol").value,
-        interval: $("feedInterval").value,
-        otc: $("feedOtc").checked
-      };
+      const message = buildSubscription();
       socket.send(JSON.stringify(message));
       reconnectDelay = 1500;
       setStatus("connected", "Соединение с серверным шлюзом установлено; ожидается поток котировок.");
@@ -151,24 +164,5 @@
 
   $("feedConnect").addEventListener("click", connect);
   $("feedDisconnect").addEventListener("click", disconnect);
-  $("feedSymbol").addEventListener("change", () => {
-    if (socket && socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify({
-        type: "subscribe",
-        symbol: $("feedSymbol").value,
-        interval: $("feedInterval").value,
-        otc: $("feedOtc").checked
-      }));
-    }
-  });
-  ["feedInterval", "feedOtc"].forEach((id) => $(id).addEventListener("change", () => {
-    if (socket && socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify({
-        type: "subscribe",
-        symbol: $("feedSymbol").value,
-        interval: $("feedInterval").value,
-        otc: $("feedOtc").checked
-      }));
-    }
-  }));
+  ["feedSymbol", "feedInterval", "feedOtc", "feedAll"].forEach((id) => $(id).addEventListener("change", sendSubscription));
 })();
