@@ -55,7 +55,7 @@ function renderChart(){
  ctx.fillStyle="#8290a6";ctx.textAlign="center";ctx.font="9px 'DM Mono', monospace";[0,18,36,54,71].forEach(i=>{const x=left+step*i+step/2;ctx.fillText(String(i+1),x,height-8)});
  const last=bars[bars.length-1].close;$("chartTitle").textContent="График · "+asset.name;$("chartInstrument").textContent=asset.name+" · "+asset.type;$("chartTimeframe").textContent=tf+" · 72 свечи";$("chartPrice").textContent=last.toFixed(asset.price<10?5:3);
 }
-function scan(){const filter=$("market").value;signals=assets.filter(a=>filter==="all"||(filter==="forex"&&a.type==="FOREX")||(filter==="otc"&&a.type!=="FOREX")).map(analyze).sort((a,b)=>b.votes-a.votes);renderMarkets();renderChart();$("agentStatus").textContent="Анализ завершён: "+signals.length+" инструментов · синтетическая демо-история, не котировки BinoDex."}
+function scan(){const filter=$("market").value;signals=assets.filter(a=>filter==="all"||(filter==="forex"&&a.type==="FOREX")||(filter==="otc"&&a.type!=="FOREX")).map(analyze).sort((a,b)=>b.votes-a.votes);renderMarkets();renderChart();renderSentiment();$("agentStatus").textContent="Анализ завершён: "+signals.length+" инструментов · синтетическая демо-история, не котировки BinoDex."}
 function renderMarkets(){$("marketList").innerHTML=signals.map(a=>'<div class="market-row '+(selectedAsset===a.name?"selected":"")+'" data-asset="'+a.name+'"><div class="asset">'+a.name+'<small>'+a.type+' · '+$("timeframe").value+' · BUY '+a.buy+'/50 · SELL '+a.sell+'/50 · RSI '+a.rsi.toFixed(1)+'</small></div><div class="price">'+(a.price<10?a.price.toFixed(5):a.price.toFixed(3))+'</div><div class="signal '+a.direction.toLowerCase()+'">'+a.direction+' '+a.votes+'/50</div></div>').join("")}
 function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({balance,sessionStart,trades,settings:{stake:$("stake").value,target:$("target").value,stop:$("stop").value,maxTrades:$("maxTrades").value,autoMarket:$("autoMarket").checked,market:$("market").value,timeframe:$("timeframe").value}}))}catch(e){$("agentStatus").textContent="Не удалось сохранить данные браузера."}}
 function stats(){const wins=trades.filter(t=>t.result>0).length,losses=trades.filter(t=>t.result<0).length;$("balance").textContent=money(balance);$("tradeCount").textContent=trades.length;$("winLoss").textContent=wins+" / "+losses;$("pnl").textContent=(balance-sessionStart>=0?"+":"")+money(balance-sessionStart);$("pnl").style.color=balance>=sessionStart?"var(--green)":"var(--red)";$("winRate").textContent=trades.length?(wins/trades.length*100).toFixed(0)+"% · модельная симуляция":"Нет завершённых сделок"}
@@ -73,3 +73,28 @@ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installProm
 $("installBtn").addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$("installBtn").hidden=true});
 window.addEventListener("appinstalled",()=>{$("installBtn").hidden=true;$("agentStatus").textContent="BinoDex установлен как приложение."});
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+
+function renderSentiment(){
+ const list=signals||[];
+ const buy=list.filter(x=>x.direction==="BUY").length,sell=list.filter(x=>x.direction==="SELL").length,wait=list.length-buy-sell,total=Math.max(1,list.length);
+ const mood=buy>sell?"BULLISH":sell>buy?"BEARISH":"NEUTRAL";
+ const strength=Math.round(Math.max(buy,sell)/total*100);
+ const el=$("sentimentOverview");
+ if(el)el.innerHTML='<div class="sentiment-tile"><b>'+mood+'</b><small>Общее направление · демо-оценка</small></div><div class="sentiment-tile"><b>'+strength+'%</b><small>Доля активов с доминирующим направлением</small></div><div class="sentiment-tile"><b>'+wait+' / '+list.length+'</b><small>Активов без направленного сигнала</small></div>';
+ const rows=$("sentimentList");
+ if(rows)rows.innerHTML=list.map(x=>'<div class="market-row"><div class="asset">'+x.name+'<small>'+x.type+' · RSI '+x.rsi.toFixed(1)+' · EMA '+x.ema+'</small></div><div class="price">'+(x.roc>=0?"+":"")+x.roc.toFixed(2)+' bp</div><div class="signal '+x.direction.toLowerCase()+'">'+x.direction+'</div></div>').join("");
+}
+const viewTitles={home:"Главная",chart:"График",terminal:"Торговый терминал",sentiment:"Рыночные настроения",strategies:"Стратегии",news:"Новости",calendar:"Календарь",settings:"Настройки"};
+function showView(name){
+ if(!viewTitles[name])return;
+ document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
+ document.querySelectorAll("#mainNav [data-view]").forEach(a=>a.classList.toggle("active",a.dataset.view===name));
+ $("pageTitle").textContent=viewTitles[name];
+ if(name==="chart")requestAnimationFrame(renderChart);
+ if(name==="sentiment")renderSentiment();
+ history.replaceState(null,"","#"+name);
+}
+document.querySelectorAll("#mainNav [data-view]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();showView(a.dataset.view)}));
+document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
+$("chartRefreshBtn").addEventListener("click",()=>{scan();renderChart()});
+$("market").addEventListener("change",()=>{selectedAsset=null;scan()});
