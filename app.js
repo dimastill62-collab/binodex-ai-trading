@@ -9,6 +9,31 @@
     {symbol:"USD/CHF",type:"FOREX",otc:false},{symbol:"NZD/USD",type:"FOREX",otc:false},
     {symbol:"USD/JPY",type:"OTC",otc:true},{symbol:"USD/CAD",type:"OTC",otc:true},{symbol:"EUR/USD",type:"OTC",otc:true},{symbol:"GBP/USD",type:"OTC",otc:true},{symbol:"EUR/JPY",type:"OTC",otc:true},{symbol:"AUD/USD",type:"OTC",otc:true},{symbol:"GBP/JPY",type:"OTC",otc:true},{symbol:"EUR/GBP",type:"OTC",otc:true},{symbol:"USD/CHF",type:"OTC",otc:true},{symbol:"NZD/USD",type:"OTC",otc:true},
   ];
+  const AUDIT_KEY="binodex_forward_test_v1";
+  let audit=[];try{const saved=JSON.parse(localStorage.getItem(AUDIT_KEY)||"[]");if(Array.isArray(saved))audit=saved.slice(-100);}catch{}
+  const recordedDirection=new Map();
+  function saveAudit(){try{localStorage.setItem(AUDIT_KEY,JSON.stringify(audit.slice(-100)));}catch{}}
+  function renderAudit(){
+    const stats=$("auditStats"),list=$("auditList");if(!stats||!list)return;
+    const done=audit.filter(x=>x.status!=="PENDING"),wins=done.filter(x=>x.status==="WIN").length,losses=done.filter(x=>x.status==="LOSS").length;
+    stats.innerHTML='<div><small>ПРОВЕРЕНО</small><b>'+done.length+'</b></div><div><small>ТОЧНОСТЬ</small><b>'+(wins+losses?(wins/(wins+losses)*100).toFixed(1)+"%":"—")+'</b></div><div><small>W / L</small><b>'+wins+' / '+losses+'</b></div>';
+    list.innerHTML=audit.slice(-8).reverse().map(x=>'<div class="audit-row"><span>'+safe(x.symbol)+(x.otc?' OTC':' FOREX')+' · '+x.direction+'</span><b>'+(x.status==="PENDING"?"ОЖИДАНИЕ":x.status)+'</b></div>').join("")||"Первые результаты появятся после завершения экспирации.";
+  }
+  function recordSignal(s,tick){
+    const key=keyOf(s.symbol,s.otc);
+    if(!tick||!s.fresh||(s.direction!=="UP"&&s.direction!=="DOWN")){recordedDirection.delete(key);return;}
+    if(recordedDirection.get(key)===s.direction)return;
+    recordedDirection.set(key,s.direction);
+    audit.push({key,symbol:s.symbol,otc:s.otc,direction:s.direction,entry:tick.price,at:tick.time,expiry:intervalMs(),status:"PENDING"});
+    audit=audit.slice(-100);saveAudit();renderAudit();
+  }
+  function settleAudit(tick){
+    let changed=false;
+    for(const x of audit){if(x.status!=="PENDING"||x.key!==keyOf(tick.symbol,tick.otc)||tick.time<x.at+x.expiry)continue;
+      const delta=tick.price-x.entry;x.exit=tick.price;
+      x.status=Math.abs(delta)<Math.max(1e-10,Math.abs(x.entry)*1e-9)?"TIE":((x.direction==="UP"&&delta>0)||(x.direction==="DOWN"&&delta<0)?"WIN":"LOSS");changed=true;}
+    if(changed){saveAudit();renderAudit();}
+  }
   const feeds = new Map();
   let selected = {symbol:"USD/JPY",otc:true};
   let signals = [];
@@ -58,6 +83,7 @@
       feeds.set(k, list);
     }
     lastTickAt = Date.now();
+    settleAudit(tick);
     scan();
     processJournalTick(tick);
     if (k === currentKey()) {
@@ -262,6 +288,7 @@
       const result={...s,...a,price:last?.price || null,count:list.length,fresh};
       // Never leave an actionable UP/DOWN signal on screen after its quote stream goes stale.
       if(!fresh){result.direction="WAIT";result.voteStrength=0;result.reason="Ожидание свежих котировок";}
+      recordSignal(result,last);
       return result;
     });
     signals.sort((a,b)=>Number(b.fresh)-Number(a.fresh)||b.voteStrength-a.voteStrength);
@@ -388,7 +415,7 @@
   $("getSignalBtn")?.addEventListener("click",()=>{updateTerminal();$("terminalResult")?.classList.add("terminal-flash");setTimeout(()=>$("terminalResult")?.classList.remove("terminal-flash"),450);});
   document.querySelectorAll(".terminal-tab").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll(".terminal-tab").forEach(x=>x.classList.toggle("active",x===btn));document.querySelectorAll(".terminal-tab-content").forEach(x=>x.classList.toggle("active",x.dataset.pane===btn.dataset.tab));if(btn.dataset.tab==="chart")renderChart();if(btn.dataset.tab==="calendar")loadTerminalCalendar();if(btn.dataset.tab==="journal")renderJournal();}));
   async function loadTerminalCalendar(){const el=$("terminalCalendar");if(!el||el.dataset.loaded)return;el.textContent="Загружаю календарь…";try{const r=await fetch("https://binodex-ai-trading-server.onrender.com/api/calendar");const d=await r.json();el.dataset.loaded="1";el.innerHTML=(d.events||[]).slice(0,8).map(x=>'<div class="terminal-event"><b>'+safe(x.title)+'</b><small>'+safe(x.currency)+' · '+safe(x.impact)+' · '+safe(x.date||"")+'</small></div>').join("")||"Нет доступных событий календаря.";}catch{el.textContent="Экономический календарь временно недоступен.";}}
-  scan();updateLiveStatus();updateTerminal();
+  renderAudit();scan();updateLiveStatus();updateTerminal();
   // Re-evaluate freshness even when the upstream feed silently stalls.
   setInterval(()=>{scan();updateLiveStatus();updateTerminal();},5000);
   window.addEventListener("resize",renderChart);
