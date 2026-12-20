@@ -72,7 +72,7 @@
     const otc = $("feedOtc").checked;
     if ($("feedAll") && $("feedAll").checked) {
       const forex = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
-      const otcSymbols = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD"];
+      const otcSymbols = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
       const subscriptions = forex.map(symbol => ({ symbol, interval, otc: false }));
       if (otc) subscriptions.push(...otcSymbols.map(symbol => ({ symbol, interval, otc: true })));
       return { type: "subscribe_many", subscriptions };
