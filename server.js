@@ -23,7 +23,7 @@ const subscriptions = new Map();
 // Keep the most recently requested market set across browser tab disconnects.
 // Start with a baseline market basket so the upstream feed is warm before any browser connects.
 const DEFAULT_SYMBOLS = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
-const DEFAULT_OTC_SYMBOLS = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD"];
+const DEFAULT_OTC_SYMBOLS = [...DEFAULT_SYMBOLS];
 let retainedSubscriptions = [
   ...DEFAULT_SYMBOLS.map(symbol => ({ symbol, interval: "5s", otc: false })),
   ...DEFAULT_OTC_SYMBOLS.map(symbol => ({ symbol, interval: "5s", otc: true }))
