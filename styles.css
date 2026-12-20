@@ -154,3 +154,13 @@ footer{color:#8492a0}.chart-panel canvas{background:#fbfcfd;border:1px solid #e8
 .feed-panel .section-intro{max-width:850px}
 @media(max-width:850px){.shell{grid-template-columns:210px minmax(0,1fr)}}
 @media(max-width:650px){.shell{display:block}.sidebar{position:relative;height:auto}.volatility-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+.news-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}
+.news-feed{display:grid;gap:10px}
+.news-item{padding:16px 18px;border:1px solid #e3e9ee;border-radius:12px;background:#fff}
+.news-item a{display:block;color:#2e4e6a;font-weight:700;font-size:13px;line-height:1.5;text-decoration:none;margin:8px 0}
+.news-item a:hover{color:#527da5;text-decoration:underline}
+.news-item p{margin:0;color:#718191;font-size:11px;line-height:1.6}
+.news-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#8291a0;font:9px 'DM Mono';text-transform:uppercase;letter-spacing:.5px}
+.news-meta span{padding:4px 7px;border-radius:5px;background:#edf3f7}
