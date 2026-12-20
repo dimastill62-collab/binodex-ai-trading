@@ -247,10 +247,10 @@
     const losses = settled.filter(x => x.result === "LOSS").length;
     const ties = journal.filter(x => x.result === "TIE").length;
     const pending = journal.filter(x => x.result === "PENDING").length;
-    const accuracy = wins + losses ? (wins / (wins + losses) * 100).toFixed(1) + "%" : "—";
+    const accuracy = wins + losses >= 30 ? (wins / (wins + losses) * 100).toFixed(1) + "%" : "Мало данных";
     const recent = journal.slice(-12).reverse();
-    host.innerHTML = '<div class="terminal-metrics"><div>ТОЧНОСТЬ <b>'+accuracy+'</b></div><div>СДЕЛКИ-ТЕСТЫ <b>'+settled.length+'</b></div><div>ПОБЕДЫ / ПОТЕРИ <b>'+wins+' / '+losses+'</b></div><div>ОЖИДАЮТ <b>'+pending+'</b></div></div>' +
-      '<p class="terminal-details">Ничего не отправляется брокеру. Это проверка сигналов на последующих котировках, без учёта выплат, спреда и задержки исполнения. Нужна большая выборка.</p>' +
+    host.innerHTML = '<div class="terminal-metrics"><div>ТОЧНОСТЬ <b>'+accuracy+'</b></div><div>СДЕЛКИ-ТЕСТЫ <b>'+settled.length+'</b></div><div>ПОБЕДЫ / ПОТЕРИ <b>'+wins+' / '+losses+'</b></div><div>НИЧЬИ / ОЖИДАЮТ <b>'+ties+' / '+pending+'</b></div></div>' +
+      '<p class="terminal-details">Точность показывается только после 30 завершённых наблюдений. Это проверка сигналов по последующим котировкам, без учёта выплат, спреда и задержки исполнения; результат не равен доходности.</p>' +
       (recent.length ? recent.map(x => '<div class="market-row"><span class="asset">'+safe(x.symbol)+(x.otc?' · OTC':'')+'<small>'+x.direction+' · '+new Date(x.entryTime).toLocaleString()+' · '+Math.round(x.duration/1000)+' сек.</small></span><span class="price">'+priceFormat(x.entryPrice)+' → '+(x.exitPrice==null?'ожидание':priceFormat(x.exitPrice))+'</span><span class="signal '+(x.result==='WIN'?'up':x.result==='LOSS'?'down':'wait')+'">'+x.result+'</span></div>').join('') : '<div class="empty-state">Пока нет записей. Сигналы будут записываться автоматически после подтверждения.</div>');
   }
   function processJournalTick(tick) {
