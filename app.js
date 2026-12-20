@@ -21,6 +21,7 @@
   let scanTimer = null;
   let pendingTrade = null;
   let brokerBalanceSeen = false;
+  let brokerAvailable = 0;
   let brokerTradeIds = new Set();
   let lastTickAt = 0;
   const money = n => "$" + Number(n).toFixed(2);
@@ -85,7 +86,7 @@
     const total=Number(demo.total), available=Number(demo.available), locked=Number(demo.locked);
     if(Number.isFinite(total)){
       if(!brokerBalanceSeen){sessionStart=total;brokerBalanceSeen=true;}
-      balance=total;renderStats();save();
+      balance=total;brokerAvailable=Number.isFinite(available)?available:brokerAvailable;renderStats();save();
     }
     if($("brokerBalance"))$("brokerBalance").textContent="DEMO: "+money(Number.isFinite(total)?total:0)+" · доступно "+money(Number.isFinite(available)?available:0)+" · заблокировано "+money(Number.isFinite(locked)?locked:0);
   });
@@ -369,7 +370,7 @@
     const stake=Math.max(1,Math.min(100,Number($("stake").value)||5));
     const max=Math.max(1,Number($("maxTrades").value)||5);
     if(trades.length+(pendingTrade?1:0)>=max){stopAgent("Достигнут лимит DEMO-сделок.");return;}
-    if(balance<stake){stopAgent("Недостаточно доступного демо-баланса брокера.");return;}
+    if(brokerAvailable<stake){stopAgent("Недостаточно доступного демо-баланса брокера. Доступно "+money(brokerAvailable)+".");return;}
     const fresh=s=>{const list=feeds.get(keyOf(s.symbol,s.otc))||[];const last=list[list.length-1];return last&&Date.now()-last.time<=15000;};
     const candidates=signals.filter(s=>s.direction!=="WAIT"&&s.count>=35&&fresh(s));
     const best=$("autoMarket").checked?candidates[0]:candidates.find(s=>s.symbol===selected.symbol&&s.otc===selected.otc);
