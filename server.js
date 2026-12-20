@@ -188,6 +188,55 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "binodex-market-gateway", ...status(), timestamp: Date.now() });
 });
 
+
+const NEWS_FEEDS = [
+  {name:"Federal Reserve",currency:"USD",url:"https://www.federalreserve.gov/feeds/press_all.xml"},
+  {name:"European Central Bank",currency:"EUR",url:"https://www.ecb.europa.eu/rss/press.html"},
+  {name:"Bank of England",currency:"GBP",url:"https://www.bankofengland.co.uk/rss/news"},
+  {name:"Bank of Japan",currency:"JPY",url:"https://www.boj.or.jp/en/rss/whatsnew.xml"},
+  {name:"Bank of Canada",currency:"CAD",url:"https://www.bankofcanada.ca/content_type/press-releases/feed/"},
+  {name:"Reserve Bank of Australia",currency:"AUD",url:"https://www.rba.gov.au/rss/rss-cb-media-releases.xml"}
+];
+let newsCache = { at: 0, items: [] };
+function xmlText(value) {
+  return String(value || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/\s+/g, " ").trim();
+}
+function tagValue(block, tag) {
+  const match = block.match(new RegExp("<(?:[a-z0-9_-]+:)?" + tag + "\\b[^>]*>([\\s\\S]*?)<\\/(?:[a-z0-9_-]+:)?" + tag + ">", "i"));
+  return match ? xmlText(match[1]) : "";
+}
+function parseFeed(xml, feed) {
+  const blocks = [...xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map(m => m[2]);
+  return blocks.map(block => {
+    const title = tagValue(block, "title");
+    const linkTag = block.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
+    const link = linkTag ? linkTag[1] : tagValue(block, "link");
+    const date = tagValue(block, "pubDate") || tagValue(block, "published") || tagValue(block, "updated") || tagValue(block, "date");
+    const description = tagValue(block, "description") || tagValue(block, "summary") || tagValue(block, "content");
+    if (!title || !link) return null;
+    const time = Date.parse(date) || 0;
+    const text = (title + " " + description).toLowerCase();
+    const category = /inflation|cpi|ppi|price index/.test(text) ? "Инфляция" :
+      /employment|jobs|payroll|unemployment|wage/.test(text) ? "Занятость" :
+      /rate|monetary policy|interest|central bank|fomc|policy/.test(text) ? "Центральные банки" : "Экономика";
+    return { title, link, date: time ? new Date(time).toISOString() : null, description: description.slice(0, 420), source: feed.name, currency: feed.currency, category };
+  }).filter(Boolean);
+}
+app.get("/api/news", async (_req, res) => {
+  res.set("Access-Control-Allow-Origin", "*");
+  res.set("Cache-Control", "public, max-age=120");
+  if (Date.now() - newsCache.at < 180000 && newsCache.items.length) return res.json({ ok: true, cached: true, items: newsCache.items });
+  const results = await Promise.allSettled(NEWS_FEEDS.map(async feed => {
+    const response = await fetch(feed.url, { headers: { "User-Agent": "BinoDex-News-Aggregator/1.0", "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml" }, signal: AbortSignal.timeout(9000) });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const xml = await response.text();
+    return parseFeed(xml, feed);
+  }));
+  const items = results.flatMap(r => r.status === "fulfilled" ? r.value : []).sort((a,b) => (Date.parse(b.date || "") || 0) - (Date.parse(a.date || "") || 0)).slice(0, 80);
+  if (items.length) newsCache = { at: Date.now(), items };
+  res.json({ ok: items.length > 0, cached: false, items, failedSources: results.filter(r => r.status === "rejected").length, updatedAt: new Date().toISOString() });
+});
+
 const wss = new WebSocket.Server({ server, path: "/ws/market", maxPayload: 16 * 1024 });
 // Keep browser connections alive through idle periods and detect half-open sockets.
 const browserHeartbeat = setInterval(() => {
