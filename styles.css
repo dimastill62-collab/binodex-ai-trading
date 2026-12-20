@@ -278,3 +278,26 @@ html.telegram-miniapp .readonly-label{font-size:8px}
 .signal-audit{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:11px;background:#f7f9fb}.audit-head{display:flex;justify-content:space-between;align-items:center;font-size:12px}.audit-head span{font:9px "DM Mono";letter-spacing:1px;color:var(--muted)}.audit-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.audit-stats>div{padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}.audit-stats small{display:block;color:var(--muted);font:8px "DM Mono";letter-spacing:.5px}.audit-stats b{display:block;margin-top:5px;font:600 16px "DM Mono"}.audit-list{display:grid;gap:6px;color:var(--muted);font-size:10px}.audit-row{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:7px;background:var(--panel);border:1px solid var(--line)}.audit-row b{font:10px "DM Mono"}.audit-win{color:var(--green)}.audit-loss{color:var(--red)}.audit-note{display:block;margin-top:10px;color:var(--muted);font-size:9px;line-height:1.5}@media(max-width:520px){.audit-stats b{font-size:13px}.audit-row{font-size:9px}}
 
 .expiry-matrix{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 16px}.expiry-stat{padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}.expiry-stat small,.expiry-stat span{display:block;color:var(--muted);font:8px "DM Mono";letter-spacing:.5px}.expiry-stat b{display:block;margin:6px 0;font:600 12px Manrope;color:var(--text)}.expiry-stat span{font-size:8px}@media(max-width:520px){.expiry-matrix{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Auto-trader configuration panel — execution intentionally disabled until broker API is verified */
+.auto-trader-panel{margin:18px 0;padding:20px}
+.auto-trader-panel h2{margin:4px 0 0;color:var(--text);font-size:18px}
+.auto-trader-panel .section-intro{margin:7px 0 0;color:var(--muted);font-size:11px}
+.auto-blocked{border-color:#68404a!important;color:#ff9aaa!important;background:#2b1821!important}
+.auto-trader-notice{display:grid;gap:5px;margin:16px 0;padding:13px 15px;border:1px solid #61404a;border-radius:10px;background:#21171f}
+.auto-trader-notice b{color:#ffabb5;font-size:12px}.auto-trader-notice span{color:#c1aab0;font-size:10px;line-height:1.6}
+.auto-trader-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.auto-trader-grid label{display:grid;gap:7px;color:var(--muted);font:9px 'DM Mono';letter-spacing:.6px}
+.auto-trader-grid select,.auto-trader-grid input{width:100%;min-height:40px;padding:10px 11px;border:1px solid var(--line);border-radius:8px;background:#0b111c;color:var(--text);font:12px Manrope;outline:none}
+.auto-trader-grid select:focus,.auto-trader-grid input:focus{border-color:var(--cyan)}
+.auto-trader-options{display:flex;flex-wrap:wrap;gap:16px;margin:15px 0;color:#b5c1d2;font-size:11px}
+.auto-trader-options label{display:flex;align-items:center;gap:8px}
+.auto-trader-options input{accent-color:#69e0d0}
+.auto-trader-actions{display:flex;gap:9px;flex-wrap:wrap}
+.auto-trader-actions button{min-height:40px}
+.auto-trader-actions button:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.4)}
+.auto-trader-feedback{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:#0b111c;color:#aab8ca;font-size:11px;line-height:1.6}
+.auto-trader-feedback.is-valid{border-color:#326b59;color:#9be0c4}.auto-trader-feedback.is-error{border-color:#74404a;color:#ffadb8}
+.auto-trader-foot{display:flex;justify-content:space-between;gap:10px;margin-top:13px;color:#728198;font:8px 'DM Mono';letter-spacing:.6px}
+@media(max-width:700px){.auto-trader-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.auto-trader-panel{padding:14px}.auto-trader-grid{grid-template-columns:1fr}.auto-trader-foot{flex-direction:column}}
