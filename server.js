@@ -103,6 +103,7 @@ function connectUpstream() {
   let namespaceJoined = false;
 
   socket.on("open", () => {
+    console.log("[UPSTREAM] websocket transport opened");
     upstreamState = "handshaking";
     broadcast(status());
   });
@@ -112,6 +113,7 @@ function connectUpstream() {
 
     // Engine.IO open packet. Socket.IO namespace join follows the transport handshake.
     if (packet.startsWith("0")) {
+      console.log("[UPSTREAM] Engine.IO handshake received");
       if (socket.readyState === WebSocket.OPEN) socket.send("40/graphic,");
       return;
     }
@@ -122,6 +124,7 @@ function connectUpstream() {
     }
     if (packet.startsWith("40/graphic")) {
       namespaceJoined = true;
+      console.log("[UPSTREAM] /graphic namespace connected");
       upstreamState = "connected";
       reconnectDelay = 1000;
       broadcast(status());
@@ -155,11 +158,13 @@ function connectUpstream() {
   });
 
   socket.on("error", (error) => {
+    console.error("[UPSTREAM] websocket error", error.message);
     upstreamState = "error";
     broadcast({ ...status(), message: error.message });
   });
 
   socket.on("close", (code, reason) => {
+    console.log("[UPSTREAM] websocket closed", code, reason.toString());
     if (upstream === socket) upstream = null;
     upstreamState = "disconnected";
     broadcast({ ...status(), closeCode: code, reason: reason.toString() });
@@ -181,7 +186,8 @@ app.get("/api/health", (_req, res) => {
 });
 
 const wss = new WebSocket.Server({ server, path: "/ws/market", maxPayload: 16 * 1024 });
-wss.on("connection", (client) => {
+wss.on("connection", (client, request) => {
+  console.log("[WS] browser connected", request.socket.remoteAddress || "unknown");
   clients.add(client);
   sendJson(client, status());
 
@@ -201,6 +207,7 @@ wss.on("connection", (client) => {
         return;
       }
       subscriptions.set(client, sub);
+      console.log("[WS] subscription requested", sub);
       if (!upstream || upstream.readyState === WebSocket.CLOSED) connectUpstream();
       else if (upstreamState === "connected") sendUpstreamSubscription(sub);
       sendJson(client, { type: "subscription", ...sub, accepted: true });
