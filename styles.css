@@ -103,3 +103,54 @@ footer{color:#8e9da8}
 @media(max-width:650px){.shell{display:block}.sidebar{position:relative;height:auto;padding:13px 16px}.side-label,.side-bottom{display:none}nav{display:flex;overflow-x:auto;margin-top:12px}nav a{white-space:nowrap;flex:0 0 auto}.shortcut-grid,.strategy-cards{grid-template-columns:1fr}.sentiment-overview{grid-template-columns:1fr}.chart-controls label{min-width:120px}}
 
 .feed-panel{margin-bottom:18px}.feed-controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.feed-controls label{display:grid;gap:6px;color:var(--muted);font:10px "DM Mono",monospace;letter-spacing:.08em}.feed-controls select{min-width:110px;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px}.feed-otc{display:flex!important;align-items:center;gap:7px;min-height:38px}.feed-meta{display:flex;justify-content:space-between;gap:12px;margin-top:14px;color:var(--muted);font-size:11px}.feed-log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto;margin:10px 0 0;padding:12px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;color:var(--muted);font:10px/1.5 "DM Mono",monospace}.feed-controls button:disabled{opacity:.45;cursor:not-allowed}
+
+
+/* BinoDex Fintech Pro — calm light workspace */
+:root{color-scheme:light;--bg:#f2f5f8;--panel:#ffffff;--line:#e1e7ed;--muted:#758494;--text:#243342;--cyan:#527da5;--blue:#527da5;--green:#238568;--red:#c45c66}
+body{background:#f2f5f8;color:#243342}
+.ambient{display:none}
+.shell{max-width:1680px;background:#f2f5f8}
+.sidebar{background:#fff;border-right:1px solid #e3e9ef;box-shadow:4px 0 24px #1a2c3d08}
+.brand{color:#25384a}.brand-mark{background:#527da5;color:#fff}
+.brand small,.side-label,.eyebrow{color:#8190a0}
+nav a{color:#657687}nav a.active,nav a:hover{background:#edf3f8;color:#294a68}nav a.active{box-shadow:inset 3px 0 #527da5}
+.demo-card{background:#edf4f8;border-color:#dbe7ef;color:#527da5}.demo-card p{color:#687c8c}
+.avatar{background:#e8eff5;color:#527da5}
+main{background:#f2f5f8}
+.topbar h1{color:#25384a}.connection,.tag{background:#edf3f7;border:1px solid #dce5ec;color:#527da5}
+.connection i,.pulse{background:#29936f;box-shadow:none}
+.icon-btn,.soft-btn{background:#fff;border:1px solid #dce4eb;color:#40566a;box-shadow:0 1px 2px #20304008}
+.icon-btn:hover,.soft-btn:hover{background:#f5f8fa;border-color:#b9cbd9}
+.hero{background:linear-gradient(112deg,#e7eff6,#f6f9fb 70%,#e9f1f5);border:1px solid #dce6ee;color:#263d51;box-shadow:0 8px 26px #27435c0b}
+.hero h2{color:#263d51}.hero h2 em{color:#527da5}.hero-orbit .orbit{border-color:#b9cbd9}.orbit-core{background:#527da5;color:white;box-shadow:none}.orbit-tag{color:#527da5}
+.stat-card,.panel{background:#fff;border:1px solid #e2e8ee;box-shadow:0 5px 18px #25384a08;border-radius:14px}
+.stat-card>span,.eyebrow{color:#8291a0}.stat-card strong{color:#26394b}.stat-card small{color:#7d8b98}
+.positive{color:#238568!important}
+.filters select,.field input,.field select,.chart-controls select,.news-filters select,.calendar-filters select,.feed-controls select,.lab-controls select,.lab-controls input{background:#fff;border:1px solid #dce4eb;color:#31485c;border-radius:8px}
+.market-row{background:#fbfcfd;border:1px solid #e5ebf0;color:#2d4153}
+.market-row:hover,.market-row.selected{border-color:#9eb8cc;background:#f1f6fa}.market-row.selected{box-shadow:inset 3px 0 #527da5}
+.price{color:#354c60}.buy,.up{color:#167a5d;background:#e8f4ef}.sell,.down{color:#b84e5a;background:#faecee}.wait{color:#687888;background:#edf1f4}
+.note,.strategy-copy,.status-line,.section-intro,.terminal-filter-note{color:#718191}
+.range-line span{color:#81909d}.toggle-row{border-color:#e4e9ee}.toggle-row input{accent-color:#527da5}
+.primary-btn{background:#527da5;color:#fff;border:1px solid #527da5;box-shadow:0 3px 8px #527da51c}.primary-btn:hover{background:#416b91}
+.stop-btn{background:#fbefef;color:#b4545e;border-color:#efd6d8}
+td{color:#40566a;border-color:#e7edf1}th{color:#7d8b98;border-color:#e1e7ed}.empty{color:#8492a0}
+footer{color:#8492a0}.chart-panel canvas{background:#fbfcfd;border:1px solid #e8edf1;border-radius:10px}
+.chart-disclaimer{border-color:#e2e8ee;color:#778695}
+.backtest-result{background:#f8fafb;border-color:#e2e8ee}.backtest-grid small{color:#7d8b98}.backtest-grid b{color:#2e4356}
+.sentiment-tile,.strategy-card,.shortcut{background:#f9fbfc;border-color:#e3e9ee;color:#2b4053}
+.shortcut:hover{border-color:#9eb8cc;background:#f0f5f9}
+.empty-state{background:#fafcfd;border-color:#dce5eb}
+.feed-log{background:#f6f8fa;border-color:#e3e9ee;color:#6e7f8e}
+.volatility-panel,.strategy-lab{margin-top:18px;padding:18px;border:1px solid #e3e9ee;border-radius:12px;background:#fbfcfd}
+.volatility-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.volatility-metric{padding:14px;border:1px solid #e4eaf0;border-radius:10px;background:#fff}
+.volatility-metric small{display:block;color:#8291a0;font:9px 'DM Mono';letter-spacing:.7px}
+.volatility-metric b{display:block;margin-top:8px;color:#30485c;font-size:13px}
+.lab-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-top:12px}
+.lab-controls label{display:grid;gap:6px;min-width:170px;color:#81909d;font:9px 'DM Mono';letter-spacing:.7px}
+.lab-controls select,.lab-controls input{padding:10px;font:12px Manrope}
+.feed-controls select{min-width:125px}
+.feed-panel .section-intro{max-width:850px}
+@media(max-width:850px){.shell{grid-template-columns:210px minmax(0,1fr)}}
+@media(max-width:650px){.shell{display:block}.sidebar{position:relative;height:auto}.volatility-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
