@@ -10,6 +10,7 @@
   let lastLog = "Диагностика рыночного потока появится здесь.";
   let reconnectTimer = null;
   let reconnectDelay = 1500;
+  let reconnectScheduled = false;
   let userDisconnected = false;
   let gatewayReadyPromise = null;
   const gatewayUrl = "wss://binodex-ai-trading-server.onrender.com/ws/market";
@@ -42,6 +43,19 @@
 
   // Wake the free Render instance as soon as the terminal page is opened.
   ensureGatewayReady().catch(() => {});
+
+  function scheduleReconnect(reason) {
+    if (userDisconnected || reconnectScheduled) return;
+    reconnectScheduled = true;
+    const delay = reconnectDelay;
+    setStatus("reconnecting", reason + " Повторное подключение через " + Math.ceil(delay / 1000) + " сек.");
+    reconnectTimer = setTimeout(() => {
+      reconnectScheduled = false;
+      reconnectTimer = null;
+      connect();
+    }, delay);
+    reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+  }
 
   function setStatus(label, message) {
     state.textContent = label.toUpperCase();
@@ -80,7 +94,7 @@
   }
 
   setStatus("disconnected", "Модуль загружен. Рыночный WebSocket ещё не подключён.");
-  log("Модуль market-feed.js загружен (build 20261220-7, Forex + OTC subscriptions).");
+  log("Модуль market-feed.js загружен (build 20261220-8, resilient reconnect).");
 
   async function connect() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
@@ -98,6 +112,7 @@
       setStatus("error", error.message);
       log(error.message);
       setButtons(false);
+      scheduleReconnect("Шлюз пока недоступен.");
       return;
     }
     if (userDisconnected) return;
@@ -107,12 +122,13 @@
     setButtons(true);
 
     const connectStarted = Date.now();
-    const connectWatchdog = setTimeout(() => { if (socket && socket.readyState === WebSocket.CONNECTING) { setStatus("timeout", "Сервер не ответил за 12 секунд. Проверьте доступность Render."); log("Тайм-аут подключения к шлюзу."); setButtons(false); } }, 12000);
+    const connectWatchdog = setTimeout(() => { if (socket && socket.readyState === WebSocket.CONNECTING) { setStatus("timeout", "Сервер не ответил за 12 секунд. Перезапускаю подключение."); log("Тайм-аут подключения к шлюзу; закрываю зависший сокет."); try { socket.close(4000, "Connection timeout"); } catch {} } }, 12000);
     socket.addEventListener("open", () => {
       clearTimeout(connectWatchdog);
       const message = buildSubscription();
       socket.send(JSON.stringify(message));
       reconnectDelay = 1500;
+      reconnectScheduled = false;
       setStatus("connected", "Соединение с серверным шлюзом установлено; ожидается поток котировок.");
       log({ sent: message, at: new Date().toISOString() });
     });
@@ -148,8 +164,7 @@
       if (!userDisconnected) {
         setStatus("reconnecting", "Соединение прервано (код " + event.code + "). Повторное подключение...");
         log("WebSocket закрыт неожиданно. Автоповтор через " + Math.round(reconnectDelay / 1000) + " сек.");
-        reconnectTimer = setTimeout(connect, reconnectDelay);
-        reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+        scheduleReconnect("Соединение прервано (код " + event.code + ").");
       } else {
         setStatus("disconnected", "Отключено пользователем.");
       }
