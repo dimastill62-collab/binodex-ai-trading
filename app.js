@@ -155,7 +155,7 @@
     const williamsR=-100*(recentHigh-last)/((recentHigh-recentLow)||1e-12);
     const rangeNow=Math.max(...p.slice(-10))-Math.min(...p.slice(-10));
     const rangeBefore=Math.max(...p.slice(-20,-10))-Math.min(...p.slice(-20,-10));
-    const tickVolNow=list.slice(-10).length, tickVolPrev=list.slice(-20,-10).length;
+    const tickVolNow=absMoves.slice(-10).reduce((sum,v)=>sum+v,0), tickVolPrev=absMoves.slice(-20,-10).reduce((sum,v)=>sum+v,0);
     const upTicks=tickChanges.filter(v=>v>0).length, downTicks=tickChanges.filter(v=>v<0).length;
     const tickRate=activityAcceleration;
     const pivotHigh=Math.max(...p.slice(-31,-11)),pivotLow=Math.min(...p.slice(-31,-11));
@@ -178,7 +178,7 @@
       {name:"Keltner position proxy",group:"Волатильность",vote:last>mean+1.5*atr?1:last<mean-1.5*atr?-1:0},
       {name:"Tick direction flow",group:"Объём и активность",vote:tickPressure>0.25?1:tickPressure< -0.25?-1:0},
       {name:"Tick activity acceleration",group:"Объём и активность",vote:activityAcceleration>=3?1:activityAcceleration<=-3?-1:0},
-      {name:"Tick activity trend",group:"Объём и активность",vote:tickVolNow>tickVolPrev?sign(recentMove):tickVolNow<tickVolPrev?-sign(recentMove):0},
+      {name:"Tick activity trend (proxy)",group:"Объём и активность",vote:tickVolNow>tickVolPrev*1.15?sign(recentMove):tickVolNow<tickVolPrev*0.85?-sign(recentMove):0},
       {name:"Up/down tick balance",group:"Объём и активность",vote:upTicks>downTicks+2?1:downTicks>upTicks+2?-1:0},
       {name:"Tick rate momentum",group:"Объём и активность",vote:tickRate>=3?1:tickRate<=-3?-1:0},
       {name:"Donchian breakout",group:"Структура цены",vote:last>priorHi?1:last<priorLo?-1:0},
