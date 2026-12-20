@@ -205,6 +205,7 @@
     const saved = JSON.parse(localStorage.getItem(JOURNAL_KEY) || "[]");
     if (Array.isArray(saved)) journal = saved.filter(x => x && typeof x === "object").slice(-200);
   } catch { journal = []; }
+  for (const item of journal) journalLastDirection.set(item.key, item.result === "PENDING" ? item.direction : (journalLastDirection.get(item.key) || "WAIT"));
   function saveJournal() {
     try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal.slice(-200))); } catch {}
   }
