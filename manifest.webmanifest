@@ -1,12 +1,19 @@
 {
-  "name": "BinoDex AI Trading Terminal",
-  "short_name": "BinoDex AI",
-  "description": "Демо-терминал технического анализа и тестирования стратегии",
+  "name": "BinoDex Signals",
+  "short_name": "BinoDex",
+  "description": "Live market signals based on BinoDex quotes. Read-only, no trade execution.",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#080b14",
   "theme_color": "#080b14",
-  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
