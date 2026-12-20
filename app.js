@@ -218,6 +218,39 @@
     grid.innerHTML='<div class="volatility-metric"><small>ATR / PRICE</small><b>'+atrPct.toFixed(4)+'%</b></div><div class="volatility-metric"><small>BB WIDTH</small><b>'+bb.toFixed(4)+'%</b></div><div class="volatility-metric"><small>STD DEV</small><b>'+((a.sd/last)*100).toFixed(4)+'%</b></div><div class="volatility-metric"><small>РЕЖИМ</small><b>'+mode+'</b></div>';
     if(state)state.textContent=mode;
   }
+
+  let newsItems=[];
+  function renderNews() {
+    const box=$("newsFeed"); if(!box)return;
+    const currency=$("newsCurrency")?.value || "all";
+    const category=$("newsType")?.value || "all";
+    const items=newsItems.filter(n=>(currency==="all"||n.currency===currency)&&(category==="all"||n.category===category));
+    if(!items.length){box.innerHTML='<div class="empty-state"><b>Нет публикаций по выбранным фильтрам</b><p>Попробуйте изменить валюту или тип новости.</p></div>';return;}
+    box.innerHTML=items.map(n=>{
+      const date=n.date?new Date(n.date).toLocaleString("ru-RU"):"Дата не указана";
+      return '<article class="news-item"><div class="news-meta"><span>'+safe(n.source)+'</span><span>'+safe(n.currency)+'</span><span>'+safe(n.category)+'</span><time>'+safe(date)+'</time></div><a href="'+safe(n.link)+'" target="_blank" rel="noopener noreferrer">'+safe(n.title)+'</a><p>'+safe(n.description||"Официальная публикация источника.")+'</p></article>';
+    }).join("");
+  }
+  async function loadNews() {
+    const status=$("newsStatus"),box=$("newsFeed");
+    if(status)status.textContent="ОБНОВЛЕНИЕ…";
+    try {
+      const response=await fetch("https://binodex-ai-trading-server.onrender.com/api/news",{cache:"no-store"});
+      if(!response.ok)throw new Error("HTTP "+response.status);
+      const data=await response.json();
+      if(!data.ok&&!data.items?.length)throw new Error("Источники временно недоступны");
+      newsItems=data.items||[];
+      if(status)status.textContent="ОБНОВЛЕНО · "+newsItems.length+" ПУБЛИКАЦИЙ";
+      renderNews();
+    } catch(error) {
+      if(status)status.textContent="NEWS OFFLINE";
+      if(box&&!newsItems.length)box.innerHTML='<div class="empty-state"><b>Не удалось загрузить RSS-ленту</b><p>'+safe(error.message)+'. Повторите попытку позже.</p></div>';
+    }
+  }
+  $("newsRefresh")?.addEventListener("click",loadNews);
+  $("newsCurrency")?.addEventListener("change",renderNews);
+  $("newsType")?.addEventListener("change",renderNews);
+
   function renderStats() {
     const wins=trades.filter(t=>t.result>0).length,losses=trades.filter(t=>t.result<0).length;
     if($("balance"))$("balance").textContent=money(balance);
@@ -327,13 +360,14 @@
   $("feedSymbol")?.addEventListener("change",()=>{selected.symbol=$("feedSymbol").value;selected.otc=!!$("feedOtc").checked;scan();renderChart();});
   $("feedOtc")?.addEventListener("change",()=>{selected.symbol=$("feedSymbol").value;selected.otc=$("feedOtc").checked;scan();renderChart();});
   document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.go==="chart")renderChart();}));
-  window.addEventListener("binodex:viewchange",e=>{if(e.detail?.view==="chart")renderChart();if(e.detail?.view==="sentiment"){renderSentiment();renderVolatility();}});
+  window.addEventListener("binodex:viewchange",e=>{if(e.detail?.view==="chart")renderChart();if(e.detail?.view==="sentiment"){renderSentiment();renderVolatility();}if(e.detail?.view==="news")loadNews();});
   try {
     const saved=JSON.parse(localStorage.getItem(STORE)||"null");
     if(saved){if(Number.isFinite(saved.balance))balance=saved.balance;if(Number.isFinite(saved.sessionStart))sessionStart=saved.sessionStart;if(Array.isArray(saved.trades))trades=saved.trades;
       for(const [key,id] of [["stake","stake"],["target","target"],["stop","stop"],["maxTrades","maxTrades"],["expiry","expiry"]])if(saved[key]!=null&&$(id))$(id).value=saved[key];}
   } catch(e){}
   renderStats();renderHistory();scan();renderChart();updateLiveStatus();
+  loadNews();
   window.addEventListener("resize",renderChart);
   ["stake","target","stop","maxTrades","expiry"].forEach(id=>$(id)?.addEventListener("change",save));
 })();
