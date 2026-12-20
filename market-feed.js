@@ -59,7 +59,7 @@
   }
 
   setStatus("ready", "Модуль подключения загружен. Нажмите «Подключить WS».");
-  log("Модуль market-feed.js загружен (build 20261220-4, gateway warm-up).");
+  log("Модуль market-feed.js загружен (build 20261220-5, live tick bridge).");
 
   async function connect() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
@@ -110,10 +110,12 @@
       }
       if (data.type === "status") {
         setStatus(data.state || "unknown", "Источник: " + (data.source || "gateway") + " · состояние: " + (data.state || "unknown"));
+        window.dispatchEvent(new CustomEvent("binodex:feedstatus", { detail: data }));
       } else if (data.type === "error") {
         setStatus("error", data.message || "Ошибка шлюза");
       } else if (data.type === "upstream-event" || data.type === "upstream-raw") {
-        setStatus("receiving", "Получено событие upstream. Формат данных ещё проверяется.");
+        setStatus("receiving", "Получено событие upstream. Котировки передаются в терминал.");
+        if (data.type === "upstream-event") window.dispatchEvent(new CustomEvent("binodex:tick", { detail: data }));
       }
       log(data);
     });
