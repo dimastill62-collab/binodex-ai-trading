@@ -165,7 +165,7 @@
     const last = list && list[list.length - 1];
     let state = stableSignals.get(key);
     if (!state) state = { lastTick: "", candidate: "WAIT", streak: 0, direction: "WAIT", reason: "Ожидание подтверждения направления" };
-    const tickId = last ? String(last.time) + "|" + String(last.price) : "";
+    const tickId = last ? String(last.time) : ""; // one confirmation per distinct upstream timestamp
     if (tickId && tickId !== state.lastTick) {
       state.lastTick = tickId;
       if (raw.direction === state.candidate) state.streak += 1;
