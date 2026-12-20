@@ -251,6 +251,43 @@
   $("newsCurrency")?.addEventListener("change",renderNews);
   $("newsType")?.addEventListener("change",renderNews);
 
+
+  let calendarEvents=[];
+  function renderCalendar() {
+    const box=$("calendarFeed");if(!box)return;
+    const currency=$("calendarCurrency")?.value||"all";
+    const impact=$("calendarImportance")?.value||"all";
+    const impactMap={High:"Высокая",Medium:"Средняя",Low:"Низкая",Holiday:"Праздник"};
+    const items=calendarEvents.filter(e=>(currency==="all"||e.currency===currency)&&(impact==="all"||(impactMap[e.impact]||"Низкая")===impact));
+    if(!items.length){box.innerHTML='<div class="empty-state"><b>Событий по выбранным фильтрам нет</b><p>Проверьте фильтр валюты или важности.</p></div>';return;}
+    box.innerHTML=items.map(e=>{
+      const date=new Date(e.date);
+      const time=Number.isNaN(date.getTime())?"Время не указано":date.toLocaleString("ru-RU",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+      const impactLabel=impactMap[e.impact]||e.impact;
+      const cls=e.impact==="High"?"high":e.impact==="Medium"?"medium":e.impact==="Holiday"?"holiday":"low";
+      return '<article class="calendar-item"><div class="calendar-event-time">'+safe(time)+'</div><div class="calendar-event-main"><b>'+safe(e.title)+'</b><small>'+safe(e.currency)+' · Прогноз: '+safe(e.forecast||"—")+' · Предыдущее: '+safe(e.previous||"—")+(e.actual?" · Факт: "+safe(e.actual):"")+'</small></div><span class="impact '+cls+'">'+safe(impactLabel)+'</span></article>';
+    }).join("");
+  }
+  async function loadCalendar() {
+    const status=$("calendarStatus"),box=$("calendarFeed");
+    if(status)status.textContent="ОБНОВЛЕНИЕ…";
+    try {
+      const response=await fetch("https://binodex-ai-trading-server.onrender.com/api/calendar",{cache:"no-store"});
+      if(!response.ok)throw new Error("HTTP "+response.status);
+      const data=await response.json();
+      if(!data.ok)throw new Error(data.message||"Источник временно недоступен");
+      calendarEvents=data.events||[];
+      if(status)status.textContent="ОБНОВЛЕНО · "+calendarEvents.length+" СОБЫТИЙ"+(data.stale?" · КЕШ":"");
+      renderCalendar();
+    } catch(error) {
+      if(status)status.textContent="CALENDAR OFFLINE";
+      if(box&&!calendarEvents.length)box.innerHTML='<div class="empty-state"><b>Не удалось загрузить календарь</b><p>'+safe(error.message)+'. Повторите попытку позже.</p></div>';
+    }
+  }
+  $("calendarRefresh")?.addEventListener("click",loadCalendar);
+  $("calendarCurrency")?.addEventListener("change",renderCalendar);
+  $("calendarImportance")?.addEventListener("change",renderCalendar);
+
   function renderStats() {
     const wins=trades.filter(t=>t.result>0).length,losses=trades.filter(t=>t.result<0).length;
     if($("balance"))$("balance").textContent=money(balance);
@@ -360,7 +397,7 @@
   $("feedSymbol")?.addEventListener("change",()=>{selected.symbol=$("feedSymbol").value;selected.otc=!!$("feedOtc").checked;scan();renderChart();});
   $("feedOtc")?.addEventListener("change",()=>{selected.symbol=$("feedSymbol").value;selected.otc=$("feedOtc").checked;scan();renderChart();});
   document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.go==="chart")renderChart();}));
-  window.addEventListener("binodex:viewchange",e=>{if(e.detail?.view==="chart")renderChart();if(e.detail?.view==="sentiment"){renderSentiment();renderVolatility();}if(e.detail?.view==="news")loadNews();});
+  window.addEventListener("binodex:viewchange",e=>{if(e.detail?.view==="chart")renderChart();if(e.detail?.view==="sentiment"){renderSentiment();renderVolatility();}if(e.detail?.view==="news")loadNews();if(e.detail?.view==="calendar")loadCalendar();});
   try {
     const saved=JSON.parse(localStorage.getItem(STORE)||"null");
     if(saved){if(Number.isFinite(saved.balance))balance=saved.balance;if(Number.isFinite(saved.sessionStart))sessionStart=saved.sessionStart;if(Array.isArray(saved.trades))trades=saved.trades;
@@ -368,7 +405,7 @@
   } catch(e){}
   if($("feedInterval")&&$("timeframe"))$("feedInterval").value=$("timeframe").value;
   renderStats();renderHistory();scan();renderChart();updateLiveStatus();
-  loadNews();
+  loadNews();loadCalendar();
   window.addEventListener("resize",renderChart);
   ["stake","target","stop","maxTrades","expiry"].forEach(id=>$(id)?.addEventListener("change",save));
 })();
