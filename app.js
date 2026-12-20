@@ -203,31 +203,42 @@
     const strength=direction==="WAIT"?0:Math.round(Math.max(buy,sell)/26*100);
     return {direction,buy,sell,votes:Math.max(buy,sell),voteStrength:strength,reason,rsi:r,atr,mean,sd,roc:roc10,e9,e21,prices:p,indicators,groups,upGroups,downGroups};
   }
-  // Signal hysteresis: only publish a direction after 3 consecutive fresh
-  // observations agree. This prevents BUY/SELL flicker on individual ticks.
+  // Signal lock: require 5 distinct fresh ticks before publishing a new
+  // direction. Keep the last confirmed direction through brief neutral/noisy
+  // readings; switch only after 5 consecutive opposite confirmations.
   const stableSignals = new Map();
   function analyzeStable(key, list) {
     const raw = analyze(list);
     const last = list && list[list.length - 1];
     let state = stableSignals.get(key);
-    if (!state) state = { lastTick: "", candidate: "WAIT", streak: 0, direction: "WAIT", reason: "Ожидание подтверждения направления" };
+    if (!state) state = {
+      lastTick: "", candidate: "WAIT", streak: 0,
+      direction: "WAIT", strength: 0,
+      reason: "Нужно 5 последовательных подтверждений"
+    };
 
-    // Count each upstream timestamp once. Any disagreement immediately withdraws
-    // the displayed direction to WAIT; BUY/SELL returns only after 3 fresh,
-    // distinct timestamps agree on the same direction.
     const tickId = last ? String(last.time) : "";
     if (tickId && tickId !== state.lastTick) {
       state.lastTick = tickId;
-      if (raw.direction === state.candidate) state.streak += 1;
-      else { state.candidate = raw.direction; state.streak = 1; }
-      if (state.streak >= 3) {
-        state.direction = state.candidate;
+      if (raw.direction === "WAIT") {
+        state.candidate = "WAIT";
+        state.streak = 0;
+        // Do not flip a confirmed signal to WAIT because of one noisy reading.
+      } else if (raw.direction === state.direction) {
+        state.candidate = "WAIT";
+        state.streak = 0;
+        state.strength = raw.voteStrength;
         state.reason = raw.reason;
-      } else if (state.direction !== raw.direction) {
-        state.direction = "WAIT";
-        state.reason = raw.direction === "WAIT"
-          ? raw.reason
-          : "Проверка нового направления: нужно 3 последовательных подтверждения";
+      } else {
+        if (raw.direction === state.candidate) state.streak += 1;
+        else { state.candidate = raw.direction; state.streak = 1; }
+        if (state.streak >= 5) {
+          state.direction = state.candidate;
+          state.strength = raw.voteStrength;
+          state.reason = raw.reason;
+          state.candidate = "WAIT";
+          state.streak = 0;
+        }
       }
     }
 
@@ -236,17 +247,18 @@
       state.direction = "WAIT";
       state.candidate = "WAIT";
       state.streak = 0;
+      state.strength = 0;
       state.reason = "Ожидание свежих котировок";
     }
     stableSignals.set(key, state);
-    const confirmed = state.direction !== "WAIT" && state.direction === raw.direction;
+    const pending = state.candidate !== "WAIT";
     return {
       ...raw,
       direction: state.direction,
-      voteStrength: confirmed ? raw.voteStrength : 0,
+      voteStrength: state.direction === "WAIT" ? 0 : state.strength,
       reason: state.direction === "WAIT"
-        ? state.reason
-        : raw.reason,
+        ? (pending ? "Проверка направления: " + state.streak + "/5 подтверждений" : state.reason)
+        : (pending ? "Сохранён последний подтверждённый сигнал; проверка смены " + state.streak + "/5" : state.reason),
       confirmationCount: state.streak,
       pendingDirection: state.candidate
     };
