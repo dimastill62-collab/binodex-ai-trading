@@ -54,10 +54,10 @@
       feeds.set(k, list);
     }
     lastTickAt = Date.now();
+    scan();
     if (k === currentKey()) {
       updateLiveStatus();
       renderChart();
-      scan();
     }
   }
   window.addEventListener("binodex:tick", e => {
