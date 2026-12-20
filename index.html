@@ -45,7 +45,20 @@
         </section>
       </section>
 
-      <section class="view" id="view-terminal">
+      <section class="view" id="view-terminal">\n      <section class="panel feed-panel" id="marketFeedPanel">
+        <div class="panel-head"><div><div class="eyebrow">LIVE DATA / WEBSOCKET</div><h3>Подключение рыночных данных</h3></div><span class="tag" id="feedState">DISCONNECTED</span></div>
+        <p class="section-intro">Проверка соединения с рыночным шлюзом. Полученные события пока отображаются в диагностике и не используются для расчёта сигналов до подтверждения формата котировок.</p>
+        <div class="feed-controls">
+          <label>ИНСТРУМЕНТ<select id="feedSymbol"><option>USD/JPY</option><option>USD/CAD</option><option>EUR/USD</option><option>GBP/USD</option><option>EUR/JPY</option><option>AUD/USD</option></select></label>
+          <label>ИНТЕРВАЛ<select id="feedInterval"><option>5s</option><option>10s</option><option>15s</option><option>30s</option><option>45s</option><option selected>1m</option><option>5m</option><option>15m</option></select></label>
+          <label class="feed-otc"><input id="feedOtc" type="checkbox" checked> OTC</label>
+          <button class="primary-btn" id="feedConnect">Подключить WS</button>
+          <button class="soft-btn" id="feedDisconnect" disabled>Отключить</button>
+        </div>
+        <div class="feed-meta"><span id="feedMessage">Ожидание подключения</span><span>Событий: <b id="feedEventCount">0</b></span></div>
+        <pre class="feed-log" id="feedLog">Диагностика рыночного потока появится здесь.</pre>
+      </section>
+
         <section class="main-grid">
           <article class="panel scanner" id="scanner"><div class="panel-head"><div><div class="eyebrow">01 / SIGNAL BOT</div><h3>Сигнальный бот и сканер</h3></div><div class="scanner-actions"><button class="soft-btn" id="scanBtn">⟳ Сканировать</button></div></div><div class="terminal-filter-note">Сигналы рассчитываются по локальной демонстрационной серии. Выбор рынка и таймфрейма находится в разделе «График».</div><div class="market-list" id="marketList"></div><div class="note">BUY / SELL / WAIT — результаты набора технических правил на синтетических данных. Это не торговые рекомендации и не сигналы брокера.</div></article>
           <article class="panel autopilot" id="autopilot"><div class="panel-head"><div><div class="eyebrow">02 / AUTO TRADER</div><h3>Автотрейдер</h3></div><span class="tag">LOCAL SIMULATION</span></div><div class="strategy-copy">Демо-режим проверяет логику стратегии локально. Реальные ордера брокеру не отправляются.</div><div class="field"><label>СУММА СДЕЛКИ ($)</label><div class="range-line"><input id="stake" type="number" min="1" max="100" step="1" value="5"><span>USD</span></div></div><div class="field"><label>ЦЕЛЬ ПРИБЫЛИ ($)</label><input id="target" type="number" min="1" max="500" value="20"></div><div class="field"><label>ЛИМИТ УБЫТКА ($)</label><input id="stop" type="number" min="1" max="500" value="15"></div><div class="field"><label>МАКС. СДЕЛОК</label><select id="maxTrades"><option>5</option><option>10</option><option>20</option><option>50</option></select></div><div class="toggle-row"><div><b>Автовыбор рынка</b><small>Выбрать актив с сильнейшим сигналом</small></div><input id="autoMarket" type="checkbox" checked></div><button class="primary-btn" id="startBtn">▶ Запустить демо-автотрейдер</button><button class="stop-btn" id="stopBtn" disabled>Остановить автотрейдер</button><p class="status-line" id="agentStatus">Агент остановлен. Нажмите запуск для тестовой сессии.</p></article>
@@ -75,5 +88,5 @@
 
       <footer><span>BINO<span class="muted">DEX</span> AI · DEMO BUILD</span><span>Не подключено к брокеру · Не отправляет реальные ордера</span></footer>
     </main>
-  </div><script src="app.js"></script>
+  </div><script src="app.js"></script><script src="market-feed.js"></script>
 </body></html>
