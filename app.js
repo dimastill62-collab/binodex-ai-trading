@@ -40,7 +40,7 @@
     if (!rawSymbol) return null;
     const otc = /-OTC$/.test(rawSymbol);
     const symbol = rawSymbol.replace(/-OTC$/,"");
-    if (!/^[A-Z0-9._-]{3,24}\\/[A-Z0-9._-]{3,12}$/.test(symbol)) return null;
+    if (!/^[A-Z0-9._-]{3,24}[/][A-Z0-9._-]{3,12}$/.test(symbol)) return null;
     return {price,time,symbol,otc};
   }
   function storeTick(tick) {
