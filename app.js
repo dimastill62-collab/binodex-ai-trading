@@ -1,101 +1,335 @@
-const $=id=>document.getElementById(id);
-const assets=[{name:"EUR/USD",type:"FOREX",price:1.08426},{name:"GBP/USD",type:"FOREX",price:1.27184},{name:"USD/JPY",type:"FOREX",price:149.382},{name:"AUD/USD",type:"FOREX",price:.65418},{name:"EUR/JPY",type:"FOREX",price:161.924},{name:"EUR/USD OTC",type:"OTC DEMO",price:1.08391},{name:"GBP/JPY OTC",type:"OTC DEMO",price:190.284},{name:"GOLD OTC",type:"OTC DEMO",price:2034.62}];
-const STORAGE_KEY="binodex-demo-v2";
-let signals=[],trades=[],balance=1000,running=false,sessionStart=1000,loop=null,selectedAsset=null,installPrompt=null;
-const money=n=>"$"+n.toFixed(2);
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
-function rng(seed){let x=seed>>>0;return()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
-function ema(values,period){const k=2/(period+1);let v=values[0];for(let i=1;i<values.length;i++)v=values[i]*k+v*(1-k);return v}
-function rsi(values,period=14){let up=0,down=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)up+=d;else down-=d}if(!down)return 100;return 100-100/(1+up/down)}
-function candlesFor(asset,index,tf,forward=0,count=140){const bucket=Math.floor(Date.now()/300000),seed=hash(asset.name+"|"+tf+"|"+bucket+"|"+forward),rand=rng(seed),out=[];let p=asset.price;const bias=(rand()-.49)*.00016;for(let i=0;i<count;i++){const n=(rand()-.5)*.00075+bias;p=Math.max(p*.5,p*(1+n));out.push(p)}return out}
-function analyze(asset,index,pricesOverride=null){const tf=$("timeframe").value,prices=pricesOverride||candlesFor(asset,index,tf),last=prices.at(-1),fast=ema(prices.slice(-70),9),slow=ema(prices.slice(-100),21),macd=ema(prices.slice(-60),12)-ema(prices.slice(-60),26),r=rsi(prices),mean=prices.slice(-20).reduce((a,b)=>a+b,0)/20,sd=Math.sqrt(prices.slice(-20).reduce((a,b)=>a+(b-mean)**2,0)/20),roc=(last/prices.at(-6)-1)*10000;
-let buy=0,sell=0;const vote=(v)=>{if(v>0)buy++;else if(v<0)sell++};
-for(let p=5;p<=14;p++){const e=ema(prices.slice(-p*5),Math.max(3,Math.round(p*1.3)));vote(last>e?1:-1)}
-for(let p=8;p<=17;p++){const m=prices.at(-1)/prices.at(-p)-1;vote(m>0?1:-1)}
-for(let p=10;p<=19;p++){const e=ema(prices.slice(-p*4),Math.max(4,Math.round(p/2)));vote(last>e?1:-1)}
-for(let p=10;p<=19;p++){const avg=prices.slice(-p).reduce((a,b)=>a+b,0)/p;vote(last>avg?1:-1)}
-const extra=[fast>slow?1:-1,macd>0?1:-1,r>52?1:r<48?-1:0,last>mean?1:-1,roc>0?1:-1,last>mean+sd?1:last<mean-sd?-1:0,r>60?1:r<40?-1:0, last>ema(prices.slice(-45),5)?1:-1, last>ema(prices.slice(-65),13)?1:-1, last>prices.slice(-50).reduce((a,b)=>a+b,0)/50?1:-1];
-extra.forEach(vote);
-const total=buy+sell,net=buy-sell,side=net>=0?"BUY":"SELL",votes=Math.max(buy,sell),direction=votes>=40?side:"WAIT";
-return {name:asset.name,type:asset.type,price:last,direction,votes,buy,sell,rsi:r,ema:fast>slow?"BULLISH":"BEARISH",macd:macd>0?"BULLISH":"BEARISH",roc,prices};}
-
-function runBacktest(){
- const tf=$("timeframe").value, selected=assets.filter(a=>$("market").value==="all"||($("market").value==="forex"&&a.type==="FOREX")||($("market").value==="otc"&&a.type!=="FOREX"));
- let wins=0,losses=0,signalsTested=0,skipped=0;
- selected.forEach((asset,index)=>{
-  const series=candlesFor(asset,index,tf,0,260);
-  for(let i=140;i<series.length-1;i+=2){
-   const result=analyze(asset,index,series.slice(i-140,i));
-   if(result.votes<40||result.direction==="WAIT"){skipped++;continue}
-   signalsTested++;
-   const actual=series[i]-series[i-1];
-   const correct=result.direction==="BUY"?actual>0:actual<0;
-   if(correct)wins++;else losses++;
+"use strict";
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const STORE = "binodex-live-terminal-v3";
+  const symbols = [
+    {symbol:"USD/JPY",type:"FOREX",otc:false},{symbol:"USD/CAD",type:"FOREX",otc:false},
+    {symbol:"EUR/USD",type:"FOREX",otc:false},{symbol:"GBP/USD",type:"FOREX",otc:false},
+    {symbol:"EUR/JPY",type:"FOREX",otc:false},{symbol:"AUD/USD",type:"FOREX",otc:false},
+    {symbol:"GBP/JPY",type:"FOREX",otc:false},{symbol:"EUR/GBP",type:"FOREX",otc:false},
+    {symbol:"USD/CHF",type:"FOREX",otc:false},{symbol:"NZD/USD",type:"FOREX",otc:false},
+    {symbol:"USD/JPY",type:"OTC",otc:true},{symbol:"USD/CAD",type:"OTC",otc:true},
+    {symbol:"EUR/USD",type:"OTC",otc:true},{symbol:"GBP/USD",type:"OTC",otc:true}
+  ];
+  const feeds = new Map();
+  let selected = {symbol:"USD/JPY",otc:true};
+  let signals = [];
+  let trades = [];
+  let balance = 1000;
+  let sessionStart = 1000;
+  let running = false;
+  let scanTimer = null;
+  let pendingTrade = null;
+  let lastTickAt = 0;
+  const money = n => "$" + Number(n).toFixed(2);
+  const keyOf = (s, otc) => s + (otc ? "|OTC" : "|FOREX");
+  const currentKey = () => keyOf(selected.symbol, selected.otc);
+  const intervalMs = () => ({ "5s":5000,"10s":10000,"15s":15000,"30s":30000,"45s":45000,"1m":60000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000 }[$("timeframe")?.value || "1m"] || 60000);
+  const expiryMs = () => Math.max(5000, Number($("expiry")?.value || 60) * 1000);
+  const currentFeed = () => feeds.get(currentKey()) || [];
+  const priceFormat = n => n < 10 ? n.toFixed(5) : n < 100 ? n.toFixed(3) : n.toFixed(2);
+  const safe = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function parseTick(detail) {
+    let v = detail && (detail.event || detail.data || detail);
+    if (Array.isArray(v)) v = v.length > 1 ? v[1] : v[0];
+    if (Array.isArray(v) && v.length > 1 && typeof v[1] === "object") v = v[1];
+    if (typeof v === "string") { try { v = JSON.parse(v); } catch { return null; } }
+    if (!v || typeof v !== "object") return null;
+    const candidate = v.data && typeof v.data === "object" ? v.data : v;
+    const price = Number(candidate.price ?? candidate.close ?? candidate.last ?? candidate.rate ?? candidate.value);
+    const rawTime = Number(candidate.timestamp ?? candidate.time ?? candidate.ts ?? detail.receivedAt ?? Date.now());
+    if (!Number.isFinite(price) || price <= 0) return null;
+    const time = rawTime < 1e12 ? rawTime * 1000 : rawTime;
+    let symbol = String(candidate.symbol || $("feedSymbol")?.value || selected.symbol).toUpperCase();
+    symbol = symbol.replace(/-OTC$/,"");
+    const otc = /-OTC$/.test(String(candidate.symbol || "")) || !!$("feedOtc")?.checked;
+    return {price,time,symbol,otc};
   }
- });
- const rate=signalsTested?(wins/signalsTested*100):0;
- $("backtestResult").innerHTML='<div class="backtest-grid"><div><small>ПРОВЕРЕНО СИГНАЛОВ</small><b>'+signalsTested+'</b></div><div><small>WIN / LOSS</small><b>'+wins+' / '+losses+'</b></div><div><small>УСПЕШНОСТЬ</small><b>'+rate.toFixed(1)+'%</b></div><div><small>ПРОПУЩЕНО</small><b>'+skipped+'</b></div></div><p>Таймфрейм '+tf+' · '+selected.length+' инструментов · порог 40/50 голосов. Только синтетические данные; результат не прогнозирует реальную доходность.</p>';
-}
-function chartAsset(){return assets.find(a=>a.name===selectedAsset)||assets.find(a=>a.name===signals[0]?.name)||assets[0]}
-function renderChart(){
- const canvas=$("candleChart");if(!canvas)return;
- const asset=chartAsset(),tf=$("timeframe").value,prices=candlesFor(asset,0,tf).slice(-72),rand=rng(hash(asset.name+"|"+tf+"|chart-wicks"));
- const bars=[];let previous=prices[0];
- for(let i=0;i<prices.length;i++){const close=prices[i],open=i?previous:close*(1+(rand()-.5)*.00018),wick=Math.max(close*.000035,Math.abs(close-open)*(.35+rand()));bars.push({open,close,high:Math.max(open,close)+wick,low:Math.min(open,close)-wick});previous=close}
- const rect=canvas.getBoundingClientRect(),width=Math.max(320,Math.floor(rect.width)),height=290,dpr=Math.min(window.devicePixelRatio||1,2);
- canvas.width=Math.floor(width*dpr);canvas.height=Math.floor(height*dpr);const ctx=canvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
- const left=12,right=70,top=16,bottom=27,plotW=width-left-right,plotH=height-top-bottom;
- let min=Math.min(...bars.map(b=>b.low)),max=Math.max(...bars.map(b=>b.high));const pad=(max-min)*.1||Math.abs(max)*.0001;min-=pad;max+=pad;
- const y=v=>top+(max-v)/(max-min)*plotH;
- ctx.strokeStyle="#243044";ctx.lineWidth=1;ctx.fillStyle="#8290a6";ctx.font="10px 'DM Mono', monospace";ctx.textAlign="left";
- for(let i=0;i<=4;i++){const yy=top+plotH*i/4,val=max-(max-min)*i/4;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(width-right+4,yy);ctx.stroke();ctx.fillText(val.toFixed(asset.price<10?5:3),width-right+10,yy+3)}
- const step=plotW/bars.length,cw=Math.max(2,Math.min(9,step*.58));
- bars.forEach((b,i)=>{const x=left+step*i+step/2,up=b.close>=b.open,color=up?"#55d6a4":"#ff7f91";ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y(b.high));ctx.lineTo(x,y(b.low));ctx.stroke();const yo=y(Math.max(b.open,b.close)),bodyH=Math.max(1.5,Math.abs(y(b.open)-y(b.close)));ctx.fillRect(x-cw/2,yo,cw,bodyH)});
- ctx.fillStyle="#8290a6";ctx.textAlign="center";ctx.font="9px 'DM Mono', monospace";[0,18,36,54,71].forEach(i=>{const x=left+step*i+step/2;ctx.fillText(String(i+1),x,height-8)});
- const last=bars[bars.length-1].close;$("chartTitle").textContent="График · "+asset.name;$("chartInstrument").textContent=asset.name+" · "+asset.type;$("chartTimeframe").textContent=tf+" · 72 свечи";$("chartPrice").textContent=last.toFixed(asset.price<10?5:3);
-}
-function scan(){const filter=$("market").value;signals=assets.filter(a=>filter==="all"||(filter==="forex"&&a.type==="FOREX")||(filter==="otc"&&a.type!=="FOREX")).map((asset,index)=>analyze(asset,index)).sort((a,b)=>b.votes-a.votes);renderMarkets();renderChart();renderSentiment();$("agentStatus").textContent="Анализ завершён: "+signals.length+" инструментов · синтетическая демо-история, не котировки BinoDex."}
-function renderMarkets(){$("marketList").innerHTML=signals.map(a=>'<div class="market-row '+(selectedAsset===a.name?"selected":"")+'" data-asset="'+a.name+'"><div class="asset">'+a.name+'<small>'+a.type+' · '+$("timeframe").value+' · BUY '+a.buy+'/50 · SELL '+a.sell+'/50 · RSI '+a.rsi.toFixed(1)+'</small></div><div class="price">'+(a.price<10?a.price.toFixed(5):a.price.toFixed(3))+'</div><div class="signal '+a.direction.toLowerCase()+'">'+a.direction+' '+a.votes+'/50</div></div>').join("")}
-function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({balance,sessionStart,trades,settings:{stake:$("stake").value,target:$("target").value,stop:$("stop").value,maxTrades:$("maxTrades").value,autoMarket:$("autoMarket").checked,market:$("market").value,timeframe:$("timeframe").value}}))}catch(e){$("agentStatus").textContent="Не удалось сохранить данные браузера."}}
-function stats(){const wins=trades.filter(t=>t.result>0).length,losses=trades.filter(t=>t.result<0).length;$("balance").textContent=money(balance);$("tradeCount").textContent=trades.length;$("winLoss").textContent=wins+" / "+losses;$("pnl").textContent=(balance-sessionStart>=0?"+":"")+money(balance-sessionStart);$("pnl").style.color=balance>=sessionStart?"var(--green)":"var(--red)";$("winRate").textContent=trades.length?(wins/trades.length*100).toFixed(0)+"% · модельная симуляция":"Нет завершённых сделок"}
-function renderHistory(){if(!trades.length){$("historyBody").innerHTML='<tr><td colspan="6" class="empty">Сделок пока нет. Запустите демо-автопилот.</td></tr>';return}$("historyBody").innerHTML=trades.slice().reverse().map(t=>'<tr><td>'+t.time+'</td><td><b>'+t.asset+'</b></td><td><span class="signal '+t.side.toLowerCase()+'">'+t.side+'</span></td><td>'+money(t.stake)+'</td><td style="color:'+(t.result>=0?"var(--green)":"var(--red)")+'">'+(t.result>=0?"+":"")+money(t.result)+'</td><td>'+money(t.balance)+'</td></tr>').join("")}
-function oneTrade(){if(!running)return;scan();const max=clamp(Number($("maxTrades").value)||5,1,50),stake=clamp(Number($("stake").value)||1,1,100),target=clamp(Number($("target").value)||20,1,500),stop=clamp(Number($("stop").value)||15,1,500),pnl=balance-sessionStart;if(stake>balance){stopAgent("Недостаточно демо-баланса для выбранной суммы сделки.");return}if(trades.length>=max){stopAgent("Достигнут лимит сделок.");return}if(pnl>=target){stopAgent("Достигнута цель прибыли.");return}if(pnl<=-stop){stopAgent("Достигнут лимит убытка.");return}
-const candidates=signals.filter(s=>s.direction!=="WAIT"&&s.votes>=40);if(!candidates.length){$("agentStatus").textContent="Нет направления с порогом 40 из 50 голосов. Вход пропущен.";return}
-const best=$("autoMarket").checked?candidates[0]:candidates.find(s=>s.name===selectedAsset);if(!best){$("agentStatus").textContent=selectedAsset?"Выбранный инструмент не прошёл порог 40/50. Вход пропущен.":"Отключён автовыбор: выберите инструмент в сканере. Вход пропущен.";return}const asset=assets.find(a=>a.name===best.name),forward=candlesFor(asset,0,$("timeframe").value,trades.length+1),move=forward.at(-1)/forward.at(-4)-1,correct=(best.direction==="BUY"?move>0:move<0),payout=.78,result=correct?stake*payout:-stake;balance+=result;trades.push({time:new Date().toLocaleTimeString("ru-RU"),asset:best.name,side:best.direction,stake,result,balance,model:true});save();stats();renderHistory();$("agentStatus").textContent="DEMO SIMULATION · "+best.name+" · "+best.direction+" · "+(correct?"положительный":"отрицательный")+" модельный исход "+money(Math.abs(result))+". Это не результат брокерской сделки.";if(balance-sessionStart>=target)stopAgent("Достигнута цель прибыли.");else if(balance-sessionStart<=-stop)stopAgent("Достигнут лимит убытка.");else if(trades.length>=max)stopAgent("Достигнут лимит сделок.")}
-function startAgent(){if(running)return;const stake=Number($("stake").value),target=Number($("target").value),stop=Number($("stop").value);if(!Number.isFinite(stake)||stake<1||stake>100||!Number.isFinite(target)||target<1||!Number.isFinite(stop)||stop<1){$("agentStatus").textContent="Проверьте параметры: сумма 1–100 $, цель и лимит убытка должны быть больше нуля.";return}scan();running=true;$("startBtn").disabled=true;$("stopBtn").disabled=false;$("agentStatus").textContent="Автопилот работает в локальной симуляции. Реальные ордера не отправляются.";oneTrade();if(running)loop=setInterval(oneTrade,5000)}
-function stopAgent(msg="Автопилот остановлен пользователем."){running=false;clearInterval(loop);loop=null;$("startBtn").disabled=false;$("stopBtn").disabled=true;$("agentStatus").textContent=msg;save()}
-$("marketList").addEventListener("click",e=>{const row=e.target.closest("[data-asset]");if(!row)return;selectedAsset=row.dataset.asset;renderMarkets();renderChart();$("agentStatus").textContent="Выбран инструмент "+selectedAsset+". При отключённом автовыборе агент будет проверять только его."});$("scanBtn").addEventListener("click",scan);$("backtestBtn").addEventListener("click",runBacktest);$("timeframe").addEventListener("change",scan);$("startBtn").addEventListener("click",startAgent);$("stopBtn").addEventListener("click",()=>stopAgent());$("resetBtn").addEventListener("click",()=>{stopAgent("Демо-сессия сброшена.");balance=1000;sessionStart=1000;trades=[];save();stats();renderHistory();scan()});
-try{const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");if(saved&&Number.isFinite(saved.balance)&&Array.isArray(saved.trades)){balance=saved.balance;sessionStart=Number(saved.sessionStart)||1000;trades=saved.trades;if(saved.settings){for(const [key,id] of [["stake","stake"],["target","target"],["stop","stop"],["maxTrades","maxTrades"],["market","market"],["timeframe","timeframe"]])if(saved.settings[key]!=null)$(id).value=saved.settings[key];if(saved.settings.autoMarket!=null)$("autoMarket").checked=!!saved.settings.autoMarket}}}catch(e){}
-scan();stats();renderHistory();window.addEventListener("resize",renderChart);
-["stake","target","stop","maxTrades","autoMarket","market","timeframe"].forEach(id=>$(id).addEventListener("change",save));
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;$("installBtn").hidden=false});
-$("installBtn").addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$("installBtn").hidden=true});
-window.addEventListener("appinstalled",()=>{$("installBtn").hidden=true;$("agentStatus").textContent="BinoDex установлен как приложение."});
-if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
-
-function renderSentiment(){
- const list=signals||[];
- const buy=list.filter(x=>x.direction==="BUY").length,sell=list.filter(x=>x.direction==="SELL").length,wait=list.length-buy-sell,total=Math.max(1,list.length);
- const mood=buy>sell?"BULLISH":sell>buy?"BEARISH":"NEUTRAL";
- const strength=Math.round(Math.max(buy,sell)/total*100);
- const el=$("sentimentOverview");
- if(el)el.innerHTML='<div class="sentiment-tile"><b>'+mood+'</b><small>Общее направление · демо-оценка</small></div><div class="sentiment-tile"><b>'+strength+'%</b><small>Доля активов с доминирующим направлением</small></div><div class="sentiment-tile"><b>'+wait+' / '+list.length+'</b><small>Активов без направленного сигнала</small></div>';
- const rows=$("sentimentList");
- if(rows)rows.innerHTML=list.map(x=>'<div class="market-row"><div class="asset">'+x.name+'<small>'+x.type+' · RSI '+x.rsi.toFixed(1)+' · EMA '+x.ema+'</small></div><div class="price">'+(x.roc>=0?"+":"")+x.roc.toFixed(2)+' bp</div><div class="signal '+x.direction.toLowerCase()+'">'+x.direction+'</div></div>').join("");
-}
-const viewTitles={home:"Главная",chart:"График",terminal:"Торговый терминал",sentiment:"Рыночные настроения",strategies:"Стратегии",news:"Новости",calendar:"Календарь",settings:"Настройки"};
-function showView(name){
- if(!viewTitles[name])return;
- document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
- document.querySelectorAll("#mainNav [data-view]").forEach(a=>a.classList.toggle("active",a.dataset.view===name));
- $("pageTitle").textContent=viewTitles[name];
- if(name==="chart")requestAnimationFrame(renderChart);
- if(name==="sentiment")renderSentiment();
- history.replaceState(null,"","#"+name);
-}
-document.querySelectorAll("#mainNav [data-view]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();showView(a.dataset.view)}));
-const brandLink=document.querySelector(".brand");if(brandLink)brandLink.addEventListener("click",e=>{e.preventDefault();showView("home")});
-document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
-$("chartRefreshBtn").addEventListener("click",()=>{scan();renderChart()});
-$("market").addEventListener("change",()=>{selectedAsset=null;scan()});
+  function storeTick(tick) {
+    const k = keyOf(tick.symbol, tick.otc);
+    const list = feeds.get(k) || [];
+    if (!list.length || tick.time >= list[list.length - 1].time) {
+      list.push(tick);
+      if (list.length > 2500) list.splice(0, list.length - 2500);
+      feeds.set(k, list);
+    }
+    lastTickAt = Date.now();
+    if (k === currentKey()) {
+      updateLiveStatus();
+      renderChart();
+      scan();
+    }
+  }
+  window.addEventListener("binodex:tick", e => {
+    const tick = parseTick(e.detail);
+    if (tick) storeTick(tick);
+  });
+  window.addEventListener("binodex:feedstatus", e => {
+    const d = e.detail || {};
+    const el = $("connectionText");
+    if (el) el.textContent = String(d.state || "WS").toUpperCase();
+    updateLiveStatus();
+  });
+  function updateLiveStatus() {
+    const list = currentFeed();
+    const age = list.length ? Math.max(0, Date.now() - list[list.length - 1].time) : Infinity;
+    const fresh = age < Math.max(15000, intervalMs() * 2);
+    const source = $("chartSourceTag");
+    if (source) source.textContent = fresh ? "LIVE WS" : (list.length ? "STALE DATA" : "WAITING FOR WS");
+    const p = $("chartPrice");
+    if (p && list.length) p.textContent = priceFormat(list[list.length - 1].price);
+    if ($("connectionText")) $("connectionText").textContent = fresh ? "LIVE MARKET DATA" : "WS · READ ONLY";
+  }
+  function ema(a, n) {
+    if (a.length < n) return null;
+    const k = 2 / (n + 1);
+    let v = a[0];
+    for (let i=1;i<a.length;i++) v = a[i] * k + v * (1-k);
+    return v;
+  }
+  function rsi(a, n=14) {
+    if (a.length < n + 1) return null;
+    let up=0, down=0;
+    for (let i=a.length-n;i<a.length;i++) {
+      const d=a[i]-a[i-1]; if (d>0) up+=d; else down-=d;
+    }
+    if (down===0) return 100;
+    return 100 - 100/(1+up/down);
+  }
+  function candles(list, tfMs=intervalMs()) {
+    const out=[];
+    for (const tick of list) {
+      const bucket=Math.floor(tick.time/tfMs)*tfMs;
+      let c=out[out.length-1];
+      if (!c || c.time!==bucket) {
+        c={time:bucket,open:tick.price,high:tick.price,low:tick.price,close:tick.price,volume:1};
+        out.push(c);
+      } else {
+        c.high=Math.max(c.high,tick.price); c.low=Math.min(c.low,tick.price); c.close=tick.price; c.volume++;
+      }
+    }
+    return out;
+  }
+  function analyze(list) {
+    if (!list || list.length < 35) return {direction:"WAIT",votes:0,buy:0,sell:0,confidence:0,reason:"Нужно минимум 35 ценовых обновлений",rsi:null,atr:null,prices:[]};
+    const prices=list.map(x=>x.price);
+    const last=prices[prices.length-1];
+    const e9=ema(prices.slice(-90),9), e21=ema(prices.slice(-120),21), e50=ema(prices.slice(-180),50);
+    const r=rsi(prices);
+    const fast=ema(prices.slice(-80),12), slow=ema(prices.slice(-100),26);
+    const mean=prices.slice(-20).reduce((a,b)=>a+b,0)/20;
+    const variance=prices.slice(-20).reduce((a,b)=>a+(b-mean)*(b-mean),0)/20;
+    const sd=Math.sqrt(variance);
+    const roc=(last/prices[prices.length-6]-1)*10000;
+    const recent=prices.slice(-15);
+    const prior=prices.slice(-30,-15);
+    const recentMove=recent[recent.length-1]-recent[0];
+    const priorMove=prior[prior.length-1]-prior[0];
+    const votes=[];
+    votes.push(e9>e21?1:-1);
+    votes.push(last>e50?1:-1);
+    votes.push(fast>slow?1:-1);
+    votes.push(r>55?1:r<45?-1:0);
+    votes.push(roc>0.15?1:roc<-.15?-1:0);
+    votes.push(last>mean+sd*.15?1:last<mean-sd*.15?-1:0);
+    votes.push(recentMove>0?1:recentMove<0?-1:0);
+    votes.push(recentMove>priorMove?1:recentMove<priorMove?-1:0);
+    const buy=votes.filter(x=>x===1).length;
+    const sell=votes.filter(x=>x===-1).length;
+    const threshold=Math.max(3,Math.min(8,Number($("strategyThreshold")?.value || 6)));
+    const direction=buy>=threshold && buy>sell?"UP":sell>=threshold && sell>buy?"DOWN":"WAIT";
+    const atrWindow=prices.slice(-15);
+    const atr=atrWindow.slice(1).reduce((sum,p,i)=>sum+Math.abs(p-atrWindow[i]),0)/(atrWindow.length-1);
+    return {direction,buy,sell,votes:Math.max(buy,sell),confidence:Math.round(Math.max(buy,sell)/8*100),rsi:r,atr,mean,sd,roc,e9,e21,prices};
+  }
+  function scan() {
+    const market=$("market")?.value || "all";
+    signals=symbols.filter(s=>market==="all"||(market==="forex"&&!s.otc)||(market==="otc"&&s.otc)).map(s=>{
+      const list=feeds.get(keyOf(s.symbol,s.otc)) || [];
+      const a=analyze(list);
+      const last=list[list.length-1];
+      return {...s,...a,price:last?.price || null,count:list.length};
+    });
+    signals.sort((a,b)=>b.confidence-a.confidence);
+    renderMarkets();
+    renderSentiment();
+    renderVolatility();
+  }
+  function renderMarkets() {
+    const el=$("marketList"); if(!el)return;
+    el.innerHTML=signals.map(s=>{
+      const active=s.symbol===selected.symbol && s.otc===selected.otc;
+      const direction=s.direction==="UP"?"up":s.direction==="DOWN"?"down":"wait";
+      return '<button class="market-row '+(active?"selected":"")+'" data-symbol="'+safe(s.symbol)+'" data-otc="'+s.otc+'"><span class="asset">'+safe(s.symbol)+(s.otc?" · OTC":"")+'<small>'+s.type+' · '+s.count+' ticks · '+(s.rsi==null?"RSI —":"RSI "+s.rsi.toFixed(1))+'</small></span><span class="price">'+(s.price==null?"—":priceFormat(s.price))+'</span><span class="signal '+direction+'">'+s.direction+' '+s.confidence+'%</span></button>';
+    }).join("");
+  }
+  function renderChart() {
+    const canvas=$("candleChart"); if(!canvas)return;
+    const list=currentFeed();
+    const bars=candles(list).slice(-90);
+    const ctx=canvas.getContext("2d");
+    const rect=canvas.getBoundingClientRect();
+    const w=Math.max(320,Math.floor(rect.width)), h=320, dpr=Math.min(window.devicePixelRatio||1,2);
+    canvas.width=w*dpr; canvas.height=h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+    const title=$("chartTitle"); if(title)title.textContent="График · "+selected.symbol+(selected.otc?" OTC":"");
+    if($("chartInstrument"))$("chartInstrument").textContent=selected.symbol+" · "+(selected.otc?"OTC":"FOREX");
+    if($("chartTimeframe"))$("chartTimeframe").textContent=$("timeframe").value+" · "+bars.length+" свечей";
+    const source=$("chartSourceTag"); if(source)source.textContent=list.length?"LIVE WS":"WAITING FOR WS";
+    if(bars.length<2) {
+      ctx.fillStyle="#778797";ctx.font="13px Manrope";ctx.textAlign="center";
+      ctx.fillText(list.length?"Накопление данных — необходимо ещё несколько обновлений":"Нет рыночных данных. Подключите WS в торговом терминале.",w/2,h/2);
+      return;
+    }
+    let min=Math.min(...bars.map(x=>x.low)),max=Math.max(...bars.map(x=>x.high));
+    const pad=(max-min)*.12 || Math.abs(max)*.0001; min-=pad;max+=pad;
+    const left=12,right=78,top=18,bottom=28,plotW=w-left-right,plotH=h-top-bottom;
+    const y=v=>top+(max-v)/(max-min)*plotH;
+    ctx.strokeStyle="#e4eaf0";ctx.lineWidth=1;ctx.fillStyle="#8492a1";ctx.font="10px DM Mono";
+    for(let i=0;i<=4;i++){const yy=top+plotH*i/4;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(w-right,yy);ctx.stroke();ctx.fillText(priceFormat(max-(max-min)*i/4),w-right+5,yy+3);}
+    const step=plotW/bars.length,cw=Math.max(2,Math.min(10,step*.62));
+    bars.forEach((b,i)=>{
+      const x=left+step*i+step/2,up=b.close>=b.open,color=up?"#279b78":"#d56b73";
+      ctx.strokeStyle=color;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y(b.high));ctx.lineTo(x,y(b.low));ctx.stroke();
+      ctx.fillRect(x-cw/2,y(Math.max(b.open,b.close)),cw,Math.max(1.5,Math.abs(y(b.open)-y(b.close))));
+    });
+    if($("chartPrice"))$("chartPrice").textContent=priceFormat(bars[bars.length-1].close);
+  }
+  function renderSentiment() {
+    const el=$("sentimentOverview"); if(!el)return;
+    const ready=signals.filter(x=>x.count>=35);
+    const up=ready.filter(x=>x.direction==="UP").length,down=ready.filter(x=>x.direction==="DOWN").length,wait=signals.length-ready.length;
+    const mood=ready.length?(up>down?"BULLISH":down>up?"BEARISH":"NEUTRAL"):"WAITING FOR DATA";
+    el.innerHTML='<div class="sentiment-tile"><b>'+mood+'</b><small>Только инструменты с достаточной историей</small></div><div class="sentiment-tile"><b>'+up+' / '+down+'</b><small>UP / DOWN сигналов</small></div><div class="sentiment-tile"><b>'+wait+'</b><small>Инструментов без достаточной истории</small></div>';
+    const rows=$("sentimentList"); if(rows)rows.innerHTML=ready.map(x=>'<div class="market-row"><span class="asset">'+safe(x.symbol)+(x.otc?" OTC":"")+'<small>RSI '+x.rsi.toFixed(1)+' · '+x.count+' ticks</small></span><span class="price">'+priceFormat(x.price)+'</span><span class="signal '+(x.direction==="UP"?"up":x.direction==="DOWN"?"down":"wait")+'">'+x.direction+'</span></div>').join("") || '<div class="empty">Ожидание достаточной истории котировок.</div>';
+  }
+  function renderVolatility() {
+    const grid=$("volatilityGrid"),state=$("volatilityState"); if(!grid)return;
+    const a=analyze(currentFeed());
+    if(!a.prices.length || a.atr==null) {
+      grid.innerHTML='<div class="volatility-metric"><small>ATR</small><b>—</b></div><div class="volatility-metric"><small>BB WIDTH</small><b>—</b></div><div class="volatility-metric"><small>STD DEV</small><b>—</b></div><div class="volatility-metric"><small>РЕЖИМ</small><b>Ожидание данных</b></div>';
+      if(state)state.textContent="NO DATA";return;
+    }
+    const last=a.prices[a.prices.length-1],bb=(a.sd*4/last)*100,atrPct=a.atr/last*100;
+    const mode=bb>0.12?"HIGH":bb<0.025?"LOW":"NORMAL";
+    grid.innerHTML='<div class="volatility-metric"><small>ATR / PRICE</small><b>'+atrPct.toFixed(4)+'%</b></div><div class="volatility-metric"><small>BB WIDTH</small><b>'+bb.toFixed(4)+'%</b></div><div class="volatility-metric"><small>STD DEV</small><b>'+((a.sd/last)*100).toFixed(4)+'%</b></div><div class="volatility-metric"><small>РЕЖИМ</small><b>'+mode+'</b></div>';
+    if(state)state.textContent=mode;
+  }
+  function renderStats() {
+    const wins=trades.filter(t=>t.result>0).length,losses=trades.filter(t=>t.result<0).length;
+    if($("balance"))$("balance").textContent=money(balance);
+    if($("tradeCount"))$("tradeCount").textContent=String(trades.length);
+    if($("winLoss"))$("winLoss").textContent=wins+" / "+losses;
+    if($("pnl")){$("pnl").textContent=(balance-sessionStart>=0?"+":"")+money(balance-sessionStart);$("pnl").style.color=balance>=sessionStart?"var(--green)":"var(--red)";}
+    if($("winRate"))$("winRate").textContent=trades.length?(wins/trades.length*100).toFixed(1)+"% · демо-результат":"Нет завершённых сделок";
+  }
+  function renderHistory() {
+    const body=$("historyBody");if(!body)return;
+    if(!trades.length){body.innerHTML='<tr><td colspan="6" class="empty">Закрытых демо-сделок пока нет.</td></tr>';return;}
+    body.innerHTML=trades.slice().reverse().map(t=>'<tr><td>'+safe(t.time)+'</td><td>'+safe(t.asset)+'</td><td>'+t.side+'</td><td>'+money(t.stake)+'</td><td style="color:'+(t.result>=0?"var(--green)":"var(--red)")+'">'+(t.result>=0?"+":"")+money(t.result)+'</td><td>'+money(t.balance)+'</td></tr>').join("");
+  }
+  function save() {
+    try{localStorage.setItem(STORE,JSON.stringify({balance,sessionStart,trades,stake:$("stake")?.value,target:$("target")?.value,stop:$("stop")?.value,maxTrades:$("maxTrades")?.value,expiry:$("expiry")?.value}));}catch(e){}
+  }
+  function stopAgent(message) {
+    running=false;clearInterval(scanTimer);scanTimer=null;
+    if($("startBtn"))$("startBtn").disabled=false;
+    if($("stopBtn"))$("stopBtn").disabled=true;
+    if($("agentStatus"))$("agentStatus").textContent=message;
+  }
+  function settleTrade() {
+    if(!pendingTrade)return;
+    const p=pendingTrade;pendingTrade=null;
+    const list=currentFeed();const latest=list[list.length-1];
+    if(!latest || Date.now()-latest.time>30000) {
+      if($("agentStatus"))$("agentStatus").textContent="Сделка не рассчитана: поток котировок устарел. Результат не подменён.";
+      return;
+    }
+    const up=latest.price>p.entry,down=latest.price<p.entry;
+    const won=(p.side==="UP"&&up)||(p.side==="DOWN"&&down);
+    const result=latest.price===p.entry?0:(won?p.stake*.78:-p.stake);
+    balance+=result;
+    trades.push({time:new Date().toLocaleTimeString("ru-RU"),asset:p.asset,side:p.side,stake:p.stake,result,balance,entry:p.entry,exit:latest.price});
+    if(trades.length>300)trades=trades.slice(-300);
+    renderStats();renderHistory();save();
+    if($("agentStatus"))$("agentStatus").textContent="Демо-сделка закрыта по WS-цене "+priceFormat(latest.price)+". Результат "+(result>=0?"+":"")+money(result)+".";
+    const target=Number($("target").value)||20,stop=Number($("stop").value)||15;
+    if(balance-sessionStart>=target)stopAgent("Достигнута цель прибыли. Автотрейдер остановлен.");
+    else if(balance-sessionStart<=-stop)stopAgent("Достигнут лимит убытка. Автотрейдер остановлен.");
+  }
+  function openDemoTrade() {
+    if(!running||pendingTrade)return;
+    const list=currentFeed(),a=analyze(list),latest=list[list.length-1];
+    const stake=Math.max(1,Math.min(100,Number($("stake").value)||5));
+    const max=Math.max(1,Number($("maxTrades").value)||5);
+    if(trades.length>=max){stopAgent("Достигнут лимит демо-сделок.");return;}
+    if(balance<stake){stopAgent("Недостаточно демо-баланса.");return;}
+    if(!latest||Date.now()-latest.time>15000||a.direction==="WAIT"){
+      if($("agentStatus"))$("agentStatus").textContent="Вход пропущен: нет свежих котировок или подтверждённого сигнала.";
+      return;
+    }
+    pendingTrade={asset:selected.symbol+(selected.otc?" OTC":""),side:a.direction,entry:latest.price,stake,expires:Date.now()+expiryMs()};
+    if($("agentStatus"))$("agentStatus").textContent="Демо-сделка открыта по WS "+priceFormat(latest.price)+" · "+a.direction+". Ожидание экспирации.";
+    setTimeout(()=>{if(pendingTrade&&pendingTrade.expires<=Date.now()){settleTrade();}},expiryMs()+100);
+  }
+  function startAgent() {
+    if(running)return;
+    if(currentFeed().length<35){$("agentStatus").textContent="Нельзя запускать: сначала подключите WS и накопите минимум 35 ценовых обновлений.";return;}
+    const target=Number($("target").value),stop=Number($("stop").value);
+    if(!Number.isFinite(target)||target<=0||!Number.isFinite(stop)||stop<=0){$("agentStatus").textContent="Проверьте лимиты прибыли и убытка.";return;}
+    running=true;$("startBtn").disabled=true;$("stopBtn").disabled=false;
+    $("agentStatus").textContent="Автотрейдер активен в демо-режиме на WS-котировках. Брокерские ордера не отправляются.";
+    openDemoTrade();
+    scanTimer=setInterval(()=>{if(!pendingTrade)openDemoTrade();},2000);
+  }
+  function runBacktest() {
+    const list=currentFeed();
+    if(list.length<100){$("backtestResult").innerHTML="<p>Недостаточно данных. Нужно не менее 100 ценовых обновлений именно по выбранному инструменту.</p>";return;}
+    const threshold=Math.max(3,Math.min(8,Number($("strategyThreshold").value)||6));
+    let wins=0,losses=0,skips=0;
+    for(let i=35;i<list.length-1;i+=2){
+      const a=analyze(list.slice(0,i));
+      if(a.votes<threshold||a.direction==="WAIT"){skips++;continue;}
+      const delta=list[i].price-list[i-1].price;
+      if((a.direction==="UP"&&delta>0)||(a.direction==="DOWN"&&delta<0))wins++;else losses++;
+    }
+    const total=wins+losses,rate=total?wins/total*100:0;
+    $("backtestResult").innerHTML='<div class="backtest-grid"><div><small>СДЕЛОК В ТЕСТЕ</small><b>'+total+'</b></div><div><small>WIN / LOSS</small><b>'+wins+' / '+losses+'</b></div><div><small>HIT RATE</small><b>'+rate.toFixed(1)+'%</b></div><div><small>ПРОПУСКИ</small><b>'+skips+'</b></div></div><p>Проверка на уже накопленных WS-тиках, пошагово. Это исследовательская оценка, не прогноз и не обещание будущей точности; комиссии, спред и задержка исполнения не моделируются.</p>';
+  }
+  function selectInstrument(symbol,otc) {
+    selected={symbol,otc};
+    if($("feedSymbol"))$("feedSymbol").value=symbol;
+    if($("feedOtc"))$("feedOtc").checked=otc;
+    if($("feedConnect") && $("feedConnect").disabled) {
+      $("feedSymbol").dispatchEvent(new Event("change"));
+    }
+    scan();renderChart();
+  }
+  $("marketList")?.addEventListener("click",e=>{
+    const row=e.target.closest("[data-symbol]");if(!row)return;
+    selectInstrument(row.dataset.symbol,row.dataset.otc==="true");
+    if($("agentStatus"))$("agentStatus").textContent="Выбран "+selected.symbol+(selected.otc?" OTC":" Forex")+". Подключите или обновите WS-подписку.";
+  });
+  $("market")?.addEventListener("change",scan);
+  $("timeframe")?.addEventListener("change",()=>{renderChart();scan();});
+  $("chartRefreshBtn")?.addEventListener("click",renderChart);
+  $("scanBtn")?.addEventListener("click",scan);
+  $("backtestBtn")?.addEventListener("click",runBacktest);
+  $("startBtn")?.addEventListener("click",startAgent);
+  $("stopBtn")?.addEventListener("click",()=>stopAgent("Автотрейдер остановлен пользователем."));
+  $("resetBtn")?.addEventListener("click",()=>{
+    stopAgent("Демо-сессия сброшена.");pendingTrade=null;balance=1000;sessionStart=1000;trades=[];
+    renderStats();renderHistory();save();
+  });
+  $("feedSymbol")?.addEventListener("change",()=>{selected.symbol=$("feedSymbol").value;selected.otc=!!$("feedOtc").checked;scan();renderChart();});
+  $("feedOtc")?.addEventListener("change",()=>{selected.symbol=$("feedSymbol").value;selected.otc=$("feedOtc").checked;scan();renderChart();});
+  document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.go==="chart")renderChart();}));
+  window.addEventListener("binodex:viewchange",e=>{if(e.detail?.view==="chart")renderChart();if(e.detail?.view==="sentiment"){renderSentiment();renderVolatility();}});
+  try {
+    const saved=JSON.parse(localStorage.getItem(STORE)||"null");
+    if(saved){if(Number.isFinite(saved.balance))balance=saved.balance;if(Number.isFinite(saved.sessionStart))sessionStart=saved.sessionStart;if(Array.isArray(saved.trades))trades=saved.trades;
+      for(const [key,id] of [["stake","stake"],["target","target"],["stop","stop"],["maxTrades","maxTrades"],["expiry","expiry"]])if(saved[key]!=null&&$(id))$(id).value=saved[key];}
+  } catch(e){}
+  renderStats();renderHistory();scan();renderChart();updateLiveStatus();
+  window.addEventListener("resize",renderChart);
+  ["stake","target","stop","maxTrades","expiry"].forEach(id=>$(id)?.addEventListener("change",save));
+})();
