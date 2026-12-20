@@ -1,113 +1,60 @@
 <!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#111820"><meta name="description" content="BinoDex AI — аналитический демо-терминал."><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><title>BinoDex AI — Trading Terminal</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#edf3f8">
+  <meta name="description" content="BinoDex Signals — технические сигналы UP, DOWN и WAIT на основе живых рыночных котировок.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261220-9">
+  <link rel="stylesheet" href="styles.css?v=20261220-signals1">
+  <title>BinoDex Signals</title>
 </head>
-<body>
-  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
-  <div class="shell">
-    <aside class="sidebar">
-      <a class="brand" href="#home" data-view="home"><span class="brand-mark">B</span><span>BINO<span class="muted">DEX</span><small>AI TRADING SYSTEM</small></span></a>
-      <div class="side-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
-      <nav id="mainNav">
-        <a class="active" href="#home" data-view="home">▦ <span>Главная</span></a>
-        <a href="#chart" data-view="chart">⌁ <span>График</span></a>
-        <a href="#terminal" data-view="terminal">◈ <span>Торговый терминал</span></a>
-        <a href="#sentiment" data-view="sentiment">◉ <span>Рыночные настроения</span></a>
-        <a href="#strategies" data-view="strategies">⌘ <span>Стратегии</span></a>
-        <a href="#news" data-view="news">▤ <span>Новости</span></a>
-        <a href="#calendar" data-view="calendar">▦ <span>Календарь</span></a>
-        <a href="#settings" data-view="settings">⚙ <span>Настройки</span></a>
-      </nav>
-      <div class="side-bottom"><div class="demo-card"><span class="pulse"></span> DEMO ENVIRONMENT<p>Рыночные данные — отдельный WS. Торговый канал Binodex подключается отдельно и работает только с DEMO.</p></div><div class="profile"><div class="avatar">BD</div><div><b>Trader workspace</b><small>Локальный профиль</small></div><span class="dots">···</span></div></div>
-    </aside>
-    <main>
-      <header class="topbar"><div><div class="eyebrow">BINODEX / CONTROL CENTER</div><h1 id="pageTitle">Главная</h1></div><div class="top-actions"><span class="connection"><i></i><span id="connectionText">WS DATA · READ ONLY</span></span><button class="soft-btn" id="installBtn" hidden>Установить приложение</button><button class="icon-btn" id="resetBtn" title="Сбросить демо-сессию">↻</button></div></header>
+<body class="signals-page">
+  <main class="signals-shell">
+    <header class="signals-header">
+      <a class="signals-brand" href="./"><span class="signals-mark">B</span><span><b>BINO<span>DEX</span></b><small>MARKET SIGNALS</small></span></a>
+      <div class="signals-header-right"><span class="connection"><i></i><span id="connectionText">WS DATA · READ ONLY</span></span><span class="readonly-label">READ ONLY · NO TRADING</span></div>
+    </header>
 
-      <section class="view active" id="view-home">
-        <section class="hero"><div><div class="eyebrow">ПОНЯТНАЯ АНАЛИТИКА · КОНТРОЛИРУЕМЫЙ РИСК</div><h2>Рынок под контролем.<br><em>Решения — по данным.</em></h2><p>Все инструменты сгруппированы по задачам: графики, торговля, рыночное настроение, стратегии, новости и календарь.</p></div><div class="hero-orbit"><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit-core">BD<span>AI</span></div><b class="orbit-tag">SIGNAL ENGINE</b></div></section>
-        <section class="stats"><article class="stat-card"><span>ДЕМО-БАЛАНС</span><strong id="balance">$1,000.00</strong><small class="positive">Стартовый капитал</small></article><article class="stat-card"><span>СДЕЛОК В СЕССИИ</span><strong id="tradeCount">0</strong><small>Исполнение на DEMO-счёте брокера</small></article><article class="stat-card"><span>WIN / LOSS</span><strong id="winLoss">0 / 0</strong><small id="winRate">Нет завершённых сделок</small></article><article class="stat-card"><span>РЕЗУЛЬТАТ СЕССИИ</span><strong id="pnl">$0.00</strong><small>После закрытия демо-сделок</small></article></section>
-        <section class="panel home-shortcuts"><div class="panel-head"><div><div class="eyebrow">WORKSPACE</div><h3>Быстрый переход</h3></div></div><div class="shortcut-grid"><button class="shortcut" data-go="chart"><b>График</b><small>Свечи, активы и таймфреймы</small></button><button class="shortcut" data-go="terminal"><b>Торговый терминал</b><small>Сигналы, сканер и автотрейдер</small></button><button class="shortcut" data-go="sentiment"><b>Рыночные настроения</b><small>Тренд и волатильность</small></button><button class="shortcut" data-go="strategies"><b>Стратегии</b><small>Тестирование и сравнение</small></button></div></section>
-      </section>
+    <section class="signals-intro">
+      <div><div class="eyebrow">LIVE MARKET INTELLIGENCE</div><h1>Рыночные сигналы</h1><p>Анализ котировок Binodex в реальном времени. Только сигналы и рыночные данные — без подключения торгового аккаунта и без исполнения сделок.</p></div>
+      <div class="signals-orbit"><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit-core">BD</div><b class="orbit-tag">SIGNAL ENGINE</b></div>
+    </section>
 
-      <section class="view" id="view-chart">
-        <section class="panel chart-panel" id="chartPanel">
-          <div class="panel-head chart-head"><div><div class="eyebrow">CHART WORKSPACE</div><h3 id="chartTitle">График · EUR/USD</h3></div><div class="chart-meta"><span class="tag" id="chartSourceTag">WAITING FOR WS</span><strong id="chartPrice">—</strong></div></div>
-          <div class="chart-controls"><label>РЫНОК<select id="market"><option value="all">Все инструменты</option><option value="forex">Forex</option><option value="otc">OTC (демо)</option></select></label><label>ТАЙМФРЕЙМ<select id="timeframe"><option>5s</option><option>10s</option><option>15s</option><option>30s</option><option>1m</option><option>5m</option><option>15m</option></select></label><button class="soft-btn" id="chartRefreshBtn">Обновить график</button></div>
-          <div class="chart-subline"><span id="chartInstrument">EUR/USD · FOREX</span><span id="chartTimeframe">5s · 72 свечи</span></div>
-          <canvas id="candleChart" role="img" aria-label="Демонстрационный свечной график"></canvas>
-          <div class="chart-disclaimer">LIVE WS · Свечи строятся только по полученным котировкам. Без потока график не подменяется синтетическими данными.</div>
-          <div class="chart-footnote">Выберите инструмент и подключите WS в торговом терминале. История начинает накапливаться после подключения; прошлые свечи не выдумываются.</div>
-        </section>
-      </section>
+    <section class="signal-summary" aria-label="Сводка сигналов">
+      <article><span>UP · ВВЕРХ</span><strong id="signalCountUp">0</strong><small>Свежие сигналы</small></article>
+      <article><span>DOWN · ВНИЗ</span><strong id="signalCountDown">0</strong><small>Свежие сигналы</small></article>
+      <article><span>WAIT · ОЖИДАНИЕ</span><strong id="signalCountWait">14</strong><small>Нет подтверждённого входа</small></article>
+    </section>
 
-      <section class="view" id="view-terminal">
-      <section class="panel feed-panel" id="marketFeedPanel">
-        <div class="panel-head"><div><div class="eyebrow">LIVE DATA / WEBSOCKET</div><h3>Подключение рыночных данных</h3></div><span class="tag" id="feedState">DISCONNECTED</span></div>
-        <p class="section-intro">Поток котировок Binodex через серверный WS-шлюз. После получения валидных цен они используются для свечей, индикаторов и сигналов выбранного инструмента.</p>
-        <div class="feed-controls">
-          <label>ИНСТРУМЕНТ<select id="feedSymbol"><option>USD/JPY</option><option>USD/CAD</option><option>EUR/USD</option><option>GBP/USD</option><option>EUR/JPY</option><option>AUD/USD</option><option>GBP/JPY</option><option>EUR/GBP</option><option>USD/CHF</option><option>NZD/USD</option></select></label>
-          <label>ИНТЕРВАЛ<select id="feedInterval"><option>5s</option><option>10s</option><option>15s</option><option>30s</option><option>45s</option><option selected>1m</option><option>5m</option><option>15m</option></select></label>
-          <label class="feed-otc"><input id="feedOtc" type="checkbox" checked> OTC</label><label class="feed-otc"><input id="feedAll" type="checkbox" checked> Сканировать список</label>
-          <button class="primary-btn" id="feedConnect">Подключить WS</button>
-          <button class="soft-btn" id="feedDisconnect" disabled>Отключить</button>
-        </div>
-        <div class="feed-meta"><span id="feedMessage">Ожидание подключения</span><span>Событий: <b id="feedEventCount">0</b></span></div>
-        <pre class="feed-log" id="feedLog">Диагностика рыночного потока появится здесь.</pre>
-      </section>
+    <section class="panel feed-panel signals-feed" id="marketFeedPanel">
+      <div class="panel-head"><div><div class="eyebrow">01 / LIVE DATA</div><h2>Рыночный поток</h2></div><span class="tag" id="feedState">DISCONNECTED</span></div>
+      <p class="section-intro">Котировки поступают через серверный WebSocket-шлюз. Подключение запускается автоматически; при обрыве включается повторное соединение.</p>
+      <div class="feed-controls">
+        <label>АКТИВ<select id="feedSymbol"><option>USD/JPY</option><option>USD/CAD</option><option>EUR/USD</option><option>GBP/USD</option><option>EUR/JPY</option><option>AUD/USD</option><option>GBP/JPY</option><option>EUR/GBP</option><option>USD/CHF</option><option>NZD/USD</option></select></label>
+        <label>ИНТЕРВАЛ<select id="feedInterval"><option selected>5s</option><option>10s</option><option>15s</option><option>30s</option><option>45s</option><option>1m</option><option>5m</option><option>15m</option></select></label>
+        <label class="feed-otc"><input id="feedOtc" type="checkbox" checked> OTC</label>
+        <label class="feed-otc"><input id="feedAll" type="checkbox" checked> Все активы</label>
+        <button class="primary-btn" id="feedConnect" type="button">Подключить поток</button>
+        <button class="soft-btn" id="feedDisconnect" type="button" disabled>Отключить</button>
+      </div>
+      <div class="feed-meta"><span id="feedMessage">Запуск подключения…</span><span>Получено тиков: <b id="feedEventCount">0</b></span></div>
+      <details class="feed-diagnostics"><summary>Диагностика соединения</summary><pre class="feed-log" id="feedLog">Ожидание данных.</pre></details>
+    </section>
 
-        <section class="main-grid">
-          <article class="panel scanner" id="scanner"><div class="panel-head"><div><div class="eyebrow">01 / SIGNAL BOT</div><h3>Сигнальный бот и сканер</h3></div><div class="scanner-actions"><button class="soft-btn" id="scanBtn">⟳ Сканировать</button></div></div><div class="terminal-filter-note">Сигналы рассчитываются только при наличии достаточной истории реальных WS-котировок. Пока данных недостаточно, отображается WAIT.</div><div class="market-list" id="marketList"></div><div class="note">UP / DOWN / WAIT — техническая оценка по накопленным WS-котировкам. Процент уверенности не является гарантией точности или доходности.</div></article>
-          <article class="panel autopilot" id="autopilot"><div class="panel-head"><div><div class="eyebrow">02 / AUTO TRADER</div><h3>Автотрейдер</h3></div><span class="tag">DEMO · LIVE PRICE</span></div><div class="strategy-copy">Исполнение через торговый WebSocket Binodex. Только оригинальный DEMO-счёт брокера; результат и баланс подтверждаются событиями TRADE_CLOSED и balance_update. Подключение может быть отклонено брокером из-за Origin или сессии.</div><div class="broker-connect-row"><span class="tag" id="brokerState">BROKER DISCONNECTED</span><button class="soft-btn" id="brokerConnect">Подключить счёт Binodex</button><button class="soft-btn" id="brokerDisconnect" disabled>Отключить</button></div><div class="broker-balance" id="brokerBalance">Демо-баланс: ожидание подключения</div><button class="soft-btn" id="brokerReconcile" hidden>Я сверил историю брокера — снять блокировку ордера</button><div class="field"><label>СУММА СДЕЛКИ ($)</label><div class="range-line"><input id="stake" type="number" min="1" max="100" step="1" value="5"><span>USD</span></div></div><div class="field"><label>ЦЕЛЬ ПРИБЫЛИ ($)</label><input id="target" type="number" min="1" max="500" value="20"></div><div class="field"><label>ЛИМИТ УБЫТКА ($)</label><input id="stop" type="number" min="1" max="500" value="15"></div><div class="field"><label>МАКС. СДЕЛОК</label><select id="maxTrades"><option>5</option><option>10</option><option>20</option><option>50</option></select></div><div class="toggle-row"><div><b>Автовыбор рынка</b><small>Выбрать актив с сильнейшим сигналом</small></div><input id="autoMarket" type="checkbox" checked></div><button class="primary-btn" id="startBtn">▶ Запустить DEMO-автотрейдер</button><button class="stop-btn" id="stopBtn" disabled>Остановить автотрейдер</button><div class="field"><label>ЭКСПИРАЦИЯ</label><select id="expiry"><option value="5">5 секунд</option><option value="10">10 секунд</option><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="300">5 минут</option></select></div><p class="status-line" id="agentStatus">Агент остановлен. Подключите WS и дождитесь достаточной истории.</p></article>
-        </section>
-        <section class="panel history" id="history"><div class="panel-head"><div><div class="eyebrow">03 / EXECUTION LOG</div><h3>История демо-сделок</h3></div><span class="tag">BROKER DEMO HISTORY</span></div><div class="table-wrap"><table><thead><tr><th>ВРЕМЯ</th><th>АКТИВ</th><th>НАПРАВЛЕНИЕ</th><th>СУММА</th><th>РЕЗУЛЬТАТ</th><th>БАЛАНС ПОСЛЕ</th></tr></thead><tbody id="historyBody"><tr><td colspan="6" class="empty">Сделок пока нет. Запустите демо-автотрейдер.</td></tr></tbody></table></div></section>
-      </section>
-
-      <section class="view" id="view-sentiment">
-        <section class="panel"><div class="panel-head"><div><div class="eyebrow">MARKET SENTIMENT</div><h3>Рыночные настроения</h3></div><span class="tag">DEMO ANALYSIS</span></div><p class="section-intro">Сводная оценка направления и волатильности по поступающим WS-котировкам. Forex и OTC анализируются раздельно.</p><div class="sentiment-overview" id="sentimentOverview"></div><div class="market-list" id="sentimentList"></div><div class="volatility-panel"><div class="panel-head"><div><div class="eyebrow">VOLATILITY INTELLIGENCE</div><h3>Анализ волатильности</h3></div><span class="tag" id="volatilityState">NO DATA</span></div><div class="volatility-grid" id="volatilityGrid"><div class="volatility-metric"><small>ATR</small><b>—</b></div><div class="volatility-metric"><small>BB WIDTH</small><b>—</b></div><div class="volatility-metric"><small>STD DEV</small><b>—</b></div><div class="volatility-metric"><small>РЕЖИМ</small><b>Ожидание данных</b></div></div></div><div class="chart-disclaimer">Настроение рассчитывается по накопленным WS-котировкам выбранного рынка. При отсутствии данных отображается ожидание, а не искусственная оценка.</div></section>
-      </section>
-
-      <section class="view" id="view-strategies">
-        <section class="panel"><div class="panel-head"><div><div class="eyebrow">STRATEGY WORKSPACE</div><h3>Стратегии и тестирование</h3></div><span class="tag">RESEARCH</span></div><p class="section-intro">Набор технических стратегий с отдельными правилами, порогом входа и walk-forward проверкой на фактически накопленной WS-истории выбранного инструмента.</p><div class="strategy-cards"><article class="strategy-card"><b>Trend Following</b><small>EMA 9/21, MACD и структура максимума/минимума.</small></article><article class="strategy-card"><b>Momentum</b><small>RSI, ROC и ускорение изменения цены.</small></article><article class="strategy-card"><b>Mean Reversion</b><small>Отклонение от средней и Bollinger Bands.</small></article><article class="strategy-card"><b>Volatility Breakout</b><small>ATR, ширина Bollinger и выход из диапазона.</small></article><article class="strategy-card"><b>Price Action</b><small>Импульс свечей и локальные уровни.</small></article><article class="strategy-card"><b>Consensus</b><small>Совпадение независимых технических факторов.</small></article></div><div class="strategy-lab"><div class="panel-head"><div><div class="eyebrow">AI STRATEGY LAB</div><h3>Настройка тестирования</h3></div><span class="tag">REAL WS HISTORY</span></div><div class="lab-controls"><label>СТРАТЕГИЯ<select id="strategySelect"><option value="consensus">Consensus</option><option value="trend">Trend Following</option><option value="momentum">Momentum</option><option value="reversion">Mean Reversion</option><option value="breakout">Volatility Breakout</option><option value="priceaction">Price Action</option></select></label><label>ПОРОГ ГОЛОСОВ<input id="strategyThreshold" type="number" min="3" max="8" value="6"></label><button class="soft-btn" id="backtestBtn">Запустить тест</button></div><div class="backtest-result" id="backtestResult"><p>Тестирование станет доступно после накопления рыночной истории.</p></div></div></section>
-      </section>
-
-      <section class="view" id="view-news">
-        <section class="panel"><div class="panel-head"><div><div class="eyebrow">FOREX NEWS</div><h3>Новости валютного рынка</h3></div><span class="tag">OFFICIAL RSS</span></div><p class="section-intro">Официальные публикации центральных банков: решения по ставкам, инфляция, занятость, ВВП и денежно-кредитная политика.</p><div class="news-filters"><label>ВАЛЮТА<select id="newsCurrency"><option value="all">Все валюты</option><option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option><option>CHF</option><option>CAD</option><option>AUD</option><option>NZD</option></select></label><label>ТИП НОВОСТЕЙ<select id="newsType"><option value="all">Все новости</option><option>Центральные банки</option><option>Инфляция</option><option>Занятость</option><option>Экономика</option><option>Геополитика</option></select></label></div><div class="news-toolbar"><button class="soft-btn" id="newsRefresh">Обновить ленту</button><span class="tag" id="newsStatus">Загрузка новостей</span></div><div class="news-feed" id="newsFeed"><div class="empty-state"><b>Загружаю официальные публикации центральных банков…</b></div></div><p class="chart-footnote">Источники: официальные RSS-публикации центробанков. Новости не являются торговыми сигналами.</p></section>
-      </section>
-
-      <section class="view" id="view-calendar">
-        <section class="panel"><div class="panel-head"><div><div class="eyebrow">ECONOMIC CALENDAR</div><h3>Экономический календарь</h3></div><span class="tag">LIVE ECONOMIC DATA</span></div><p class="section-intro">Экономические публикации и макроэкономические события с прогнозом, предыдущим значением и уровнем важности.</p><div class="calendar-filters"><label>ВАЖНОСТЬ<select id="calendarImportance"><option value="all">Все события</option><option>Высокая</option><option>Средняя</option><option>Низкая</option></select></label><label>ВАЛЮТА<select id="calendarCurrency"><option value="all">Все валюты</option><option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option><option>CHF</option><option>CAD</option><option>AUD</option><option>NZD</option></select></label></div><div class="calendar-toolbar"><button class="soft-btn" id="calendarRefresh">Обновить календарь</button><span class="tag" id="calendarStatus">Загрузка событий</span></div><div class="calendar-feed" id="calendarFeed"><div class="empty-state"><b>Загружаю экономические события…</b></div></div><p class="chart-footnote">Данные календаря: публичная лента Forex Factory. Время автоматически преобразуется в часовой пояс браузера; прогнозы и предыдущие значения приводятся как опубликованы источником.</p></section>
-      </section>
-
-      <section class="view" id="view-settings">
-        <section class="panel"><div class="panel-head"><div><div class="eyebrow">SYSTEM SETTINGS</div><h3>Настройки</h3></div><span class="tag">DEMO BUILD</span></div><div class="settings-list"><div><b>Режим данных</b><small>Котировки поступают через WebSocket. Исторические данные накапливаются с момента подключения.</small></div><div><b>Подключение брокера</b><small>Отдельный WebSocket Binodex. Подключите авторизованный DEMO-счёт в разделе «Торговый терминал».</small></div><div><b>Новости и календарь</b><small>Новости загружаются из официальных RSS-лент центробанков. Экономический календарь загружается из публичной ленты Forex Factory.</small></div></div></section>
-      </section>
-
-      <footer><span>BINO<span class="muted">DEX</span> AI · DEMO BUILD</span><span>Market WS + Binodex broker DEMO WebSocket</span></footer>
-    </main>
-  </div><script>
-(function(){
- const titles={home:"Главная",chart:"График",terminal:"Торговый терминал",sentiment:"Рыночные настроения",strategies:"Стратегии",news:"Новости",calendar:"Календарь",settings:"Настройки"};
- function navigate(name){
-  if(!titles[name])return;
-  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
-  document.querySelectorAll("#mainNav [data-view]").forEach(a=>a.classList.toggle("active",a.dataset.view===name));
-  const title=document.getElementById("pageTitle");if(title)title.textContent=titles[name];
-  try{history.replaceState(null,"","#"+name)}catch(e){}
-  window.dispatchEvent(new CustomEvent("binodex:viewchange",{detail:{view:name}}));
- }
- document.addEventListener("click",function(event){
-  const link=event.target.closest("#mainNav [data-view], [data-go]");
-  if(!link)return;const name=link.dataset.view||link.dataset.go;if(!titles[name])return;
-  event.preventDefault();event.stopImmediatePropagation();navigate(name);
- },true);
- window.addEventListener("hashchange",()=>navigate(location.hash.slice(1)||"home"));
- navigate(location.hash.slice(1)||"home");
-})();
-</script><script src="broker-execution.js?v=20261220-4"></script>
-<script src="app.js?v=20261220-18"></script><script src="market-feed.js?v=20261220-10"></script>
-</body></html>
+    <section class="panel scanner signals-scanner" id="scanner">
+      <div class="panel-head signals-scanner-head"><div><div class="eyebrow">02 / SIGNAL SCANNER</div><h2>Список сигналов</h2><p class="section-intro">UP — движение вверх · DOWN — движение вниз · WAIT — недостаточно подтверждений или нет свежих котировок.</p></div><div class="scanner-actions"><label class="market-filter">РЫНОК<select id="market"><option value="all">Все рынки</option><option value="otc">OTC</option><option value="forex">Forex</option></select></label><button class="soft-btn" id="scanBtn" type="button">↻ Обновить</button></div></div>
+      <div class="signal-legend"><span><i class="legend-up"></i> UP</span><span><i class="legend-down"></i> DOWN</span><span><i class="legend-wait"></i> WAIT</span><span class="signal-rule">Требуется не менее 55 тиков для полного расчёта индикаторов</span></div>
+      <div class="market-list" id="marketList" aria-live="polite"><div class="empty-state"><b>Подключаем рыночные данные…</b><p>Сигналы появятся после получения и проверки котировок.</p></div></div>
+      <p class="signal-disclaimer">Сигналы формируются по техническим индикаторам и не гарантируют точность или прибыль. При устаревших котировках направление автоматически переключается на WAIT. Система не открывает сделки и не подключается к торговому аккаунту.</p>
+    </section>
+    <footer class="signals-footer"><span>BINO<span>DEX</span> SIGNALS</span><span>MARKET DATA · READ ONLY · NO AUTO TRADING</span></footer>
+  </main>
+  <script src="app.js?v=20261220-signals1"></script>
+  <script src="market-feed.js?v=20261220-signals1"></script>
+</body>
+</html>
