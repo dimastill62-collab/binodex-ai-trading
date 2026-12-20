@@ -134,10 +134,10 @@
     const age = list.length ? Math.max(0, Date.now() - list[list.length - 1].time) : Infinity;
     const fresh = age < Math.max(15000, intervalMs() * 2);
     const source = $("chartSourceTag");
-    if (source) source.textContent = fresh ? "LIVE WS" : (list.length ? "STALE DATA" : "WAITING FOR WS");
+    if (source) source.textContent = fresh ? "LIVE WS" : (list.length ? "STALE DATA" : (!selected.otc && forexMarketClosed() ? "FOREX MARKET CLOSED" : "WAITING FOR WS"));
     const p = $("chartPrice");
     if (p && list.length) p.textContent = priceFormat(list[list.length - 1].price);
-    if ($("connectionText")) $("connectionText").textContent = fresh ? "LIVE MARKET DATA" : "WS · READ ONLY";
+    if ($("connectionText")) $("connectionText").textContent = fresh ? "LIVE MARKET DATA" : (!selected.otc && forexMarketClosed() ? "FOREX CLOSED · OTC AVAILABLE" : "WS · READ ONLY");
   }
   function ema(a, n) {
     if (a.length < n) return null;
@@ -218,12 +218,19 @@
     renderSentiment();
     renderVolatility();
   }
+  function forexMarketClosed(date = new Date()) {
+    const day = date.getUTCDay();
+    const hour = date.getUTCHours();
+    // FX generally trades from Sunday 22:00 UTC through Friday 22:00 UTC.
+    return day === 6 || (day === 0 && hour < 22) || (day === 5 && hour >= 22);
+  }
   function renderMarkets() {
     const el=$("marketList"); if(!el)return;
     el.innerHTML=signals.map(s=>{
       const active=s.symbol===selected.symbol && s.otc===selected.otc;
       const direction=s.direction==="UP"?"up":s.direction==="DOWN"?"down":"wait";
-      return '<button class="market-row '+(active?"selected":"")+'" data-symbol="'+safe(s.symbol)+'" data-otc="'+s.otc+'"><span class="asset">'+safe(s.symbol)+(s.otc?" · OTC":"")+'<small>'+s.type+' · '+s.count+' ticks · '+(s.rsi==null?"RSI —":"RSI "+s.rsi.toFixed(1))+'</small></span><span class="price">'+(s.price==null?"—":priceFormat(s.price))+'</span><span class="signal '+direction+'">'+s.direction+' '+s.confidence+'%</span></button>';
+      const feedNote = !s.otc && forexMarketClosed() && !s.count ? "FOREX · рынок закрыт" : s.type+" · "+s.count+" ticks";
+      return '<button class="market-row '+(active?"selected":"")+'" data-symbol="'+safe(s.symbol)+'" data-otc="'+s.otc+'"><span class="asset">'+safe(s.symbol)+(s.otc?" · OTC":"")+'<small>'+feedNote+' · '+(s.rsi==null?"RSI —":"RSI "+s.rsi.toFixed(1))+'</small></span><span class="price">'+(s.price==null?"—":priceFormat(s.price))+'</span><span class="signal '+direction+'">'+s.direction+' '+s.confidence+'%</span></button>';
     }).join("");
   }
   function renderChart() {
@@ -240,7 +247,7 @@
     const source=$("chartSourceTag"); if(source)source.textContent=list.length?"LIVE WS":"WAITING FOR WS";
     if(bars.length<2) {
       ctx.fillStyle="#778797";ctx.font="13px Manrope";ctx.textAlign="center";
-      ctx.fillText(list.length?"Накопление данных — необходимо ещё несколько обновлений":"Нет рыночных данных. Подключите WS в торговом терминале.",w/2,h/2);
+      ctx.fillText(list.length?"Накопление данных — необходимо ещё несколько обновлений":(!selected.otc && forexMarketClosed()?"Forex закрыт на выходные. Переключитесь на OTC для живых котировок.":"Нет рыночных данных. Подключите WS в торговом терминале."),w/2,h/2);
       return;
     }
     let min=Math.min(...bars.map(x=>x.low)),max=Math.max(...bars.map(x=>x.high));
