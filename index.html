@@ -88,5 +88,24 @@
 
       <footer><span>BINO<span class="muted">DEX</span> AI · DEMO BUILD</span><span>Не подключено к брокеру · Не отправляет реальные ордера</span></footer>
     </main>
-  </div><script src="app.js"></script><script src="market-feed.js?v=20261220-2"></script>
+  </div><script>
+(function(){
+ const titles={home:"Главная",chart:"График",terminal:"Торговый терминал",sentiment:"Рыночные настроения",strategies:"Стратегии",news:"Новости",calendar:"Календарь",settings:"Настройки"};
+ function navigate(name){
+  if(!titles[name])return;
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
+  document.querySelectorAll("#mainNav [data-view]").forEach(a=>a.classList.toggle("active",a.dataset.view===name));
+  const title=document.getElementById("pageTitle");if(title)title.textContent=titles[name];
+  try{history.replaceState(null,"","#"+name)}catch(e){}
+  window.dispatchEvent(new CustomEvent("binodex:viewchange",{detail:{view:name}}));
+ }
+ document.addEventListener("click",function(event){
+  const link=event.target.closest("#mainNav [data-view], [data-go]");
+  if(!link)return;const name=link.dataset.view||link.dataset.go;if(!titles[name])return;
+  event.preventDefault();event.stopImmediatePropagation();navigate(name);
+ },true);
+ window.addEventListener("hashchange",()=>navigate(location.hash.slice(1)||"home"));
+ navigate(location.hash.slice(1)||"home");
+})();
+</script><script src="app.js?v=20261220-3"></script><script src="market-feed.js?v=20261220-2"></script>
 </body></html>
