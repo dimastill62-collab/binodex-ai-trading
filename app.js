@@ -170,7 +170,7 @@
     return out;
   }
   function analyze(list) {
-    if (!list || list.length < 35) return {direction:"WAIT",votes:0,buy:0,sell:0,confidence:0,reason:"Нужно минимум 35 ценовых обновлений",rsi:null,atr:null,prices:[]};
+    if (!list || list.length < 35) return {direction:"WAIT",votes:0,buy:0,sell:0,voteStrength:0,reason:"Нужно минимум 35 ценовых обновлений",rsi:null,atr:null,prices:[]};
     const prices=list.map(x=>x.price);
     const last=prices[prices.length-1];
     const e9=ema(prices.slice(-90),9), e21=ema(prices.slice(-120),21), e50=ema(prices.slice(-180),50);
@@ -203,7 +203,7 @@
     const direction=buy>=threshold && buy>sell?"UP":sell>=threshold && sell>buy?"DOWN":"WAIT";
     const atrWindow=prices.slice(-15);
     const atr=atrWindow.slice(1).reduce((sum,p,i)=>sum+Math.abs(p-atrWindow[i]),0)/(atrWindow.length-1);
-    return {direction,buy,sell,votes:Math.max(buy,sell),confidence:Math.round(Math.max(buy,sell)/8*100),rsi:r,atr,mean,sd,roc,e9,e21,prices};
+    return {direction,buy,sell,votes:Math.max(buy,sell),voteStrength:Math.max(buy,sell),rsi:r,atr,mean,sd,roc,e9,e21,prices};
   }
   function scan() {
     const market=$("market")?.value || "all";
@@ -211,9 +211,13 @@
       const list=feeds.get(keyOf(s.symbol,s.otc)) || [];
       const a=analyze(list);
       const last=list[list.length-1];
-      return {...s,...a,price:last?.price || null,count:list.length};
+      const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
+      const result={...s,...a,price:last?.price || null,count:list.length,fresh};
+      // Never leave an actionable UP/DOWN signal on screen after its quote stream goes stale.
+      if(!fresh){result.direction="WAIT";result.voteStrength=0;result.reason="Ожидание свежих котировок";}
+      return result;
     });
-    signals.sort((a,b)=>b.confidence-a.confidence);
+    signals.sort((a,b)=>Number(b.fresh)-Number(a.fresh)||b.voteStrength-a.voteStrength);
     renderMarkets();
     renderSentiment();
     renderVolatility();
@@ -229,8 +233,8 @@
     el.innerHTML=signals.map(s=>{
       const active=s.symbol===selected.symbol && s.otc===selected.otc;
       const direction=s.direction==="UP"?"up":s.direction==="DOWN"?"down":"wait";
-      const feedNote = !s.otc && forexMarketClosed() && !s.count ? "FOREX · рынок закрыт" : s.type+" · "+s.count+" ticks";
-      return '<button class="market-row '+(active?"selected":"")+'" data-symbol="'+safe(s.symbol)+'" data-otc="'+s.otc+'"><span class="asset">'+safe(s.symbol)+(s.otc?" · OTC":"")+'<small>'+feedNote+' · '+(s.rsi==null?"RSI —":"RSI "+s.rsi.toFixed(1))+'</small></span><span class="price">'+(s.price==null?"—":priceFormat(s.price))+'</span><span class="signal '+direction+'">'+s.direction+' '+s.confidence+'%</span></button>';
+      const feedNote = !s.fresh ? (!s.otc && forexMarketClosed() && !s.count ? "FOREX · рынок закрыт" : (s.count ? "STALE · нет свежих тиков" : "NO LIVE DATA")) : s.type+" · "+s.count+" ticks";
+      return '<button class="market-row '+(active?"selected":"")+'" data-symbol="'+safe(s.symbol)+'" data-otc="'+s.otc+'"><span class="asset">'+safe(s.symbol)+(s.otc?" · OTC":"")+'<small>'+feedNote+' · '+(s.rsi==null?"RSI —":"RSI "+s.rsi.toFixed(1))+'</small></span><span class="price">'+(s.price==null?"—":priceFormat(s.price))+'</span><span class="signal '+direction+'">'+s.direction+' '+(s.fresh?s.voteStrength+"/8":"—")+'</span></button>';
     }).join("");
   }
   function renderChart() {
@@ -272,7 +276,7 @@
   }
   function renderSentiment() {
     const el=$("sentimentOverview"); if(!el)return;
-    const ready=signals.filter(x=>x.count>=35);
+    const ready=signals.filter(x=>x.count>=35&&x.fresh);
     const up=ready.filter(x=>x.direction==="UP").length,down=ready.filter(x=>x.direction==="DOWN").length,wait=signals.length-ready.length;
     const mood=ready.length?(up>down?"BULLISH":down>up?"BEARISH":"NEUTRAL"):"WAITING FOR DATA";
     el.innerHTML='<div class="sentiment-tile"><b>'+mood+'</b><small>Только инструменты с достаточной историей</small></div><div class="sentiment-tile"><b>'+up+' / '+down+'</b><small>UP / DOWN сигналов</small></div><div class="sentiment-tile"><b>'+wait+'</b><small>Инструментов без достаточной истории</small></div>';
@@ -433,15 +437,25 @@
     const list=currentFeed();
     if(list.length<100){$("backtestResult").innerHTML="<p>Недостаточно данных. Нужно не менее 100 ценовых обновлений именно по выбранному инструменту.</p>";return;}
     const threshold=Math.max(3,Math.min(8,Number($("strategyThreshold").value)||6));
+    const horizon=expiryMs();
     let wins=0,losses=0,skips=0;
-    for(let i=35;i<list.length-1;i+=2){
-      const a=analyze(list.slice(0,i));
-      if(a.votes<threshold||a.direction==="WAIT"){skips++;continue;}
-      const delta=list[i].price-list[i-1].price;
+    // Walk-forward: build each signal only from prices available at entry, then score at expiry.
+    // Test windows do not overlap, preventing hundreds of near-identical ticks from inflating the sample.
+    let i=35;
+    while(i<list.length-1){
+      let j=i+1;
+      while(j<list.length && list[j].time-list[i].time<horizon)j++;
+      if(j>=list.length)break;
+      const a=analyze(list.slice(0,i+1));
+      if(a.votes<threshold||a.direction==="WAIT"){skips++;i=j;continue;}
+      const delta=list[j].price-list[i].price;
+      if(Math.abs(delta)<=Number.EPSILON){skips++;i=j;continue;}
       if((a.direction==="UP"&&delta>0)||(a.direction==="DOWN"&&delta<0))wins++;else losses++;
+      i=j;
     }
     const total=wins+losses,rate=total?wins/total*100:0;
-    $("backtestResult").innerHTML='<div class="backtest-grid"><div><small>СДЕЛОК В ТЕСТЕ</small><b>'+total+'</b></div><div><small>WIN / LOSS</small><b>'+wins+' / '+losses+'</b></div><div><small>HIT RATE</small><b>'+rate.toFixed(1)+'%</b></div><div><small>ПРОПУСКИ</small><b>'+skips+'</b></div></div><p>Проверка на уже накопленных WS-тиках, пошагово. Это исследовательская оценка, не прогноз и не обещание будущей точности; комиссии, спред и задержка исполнения не моделируются.</p>';
+    const minutes=Math.max(0,(list[list.length-1].time-list[35].time)/60000);
+    $("backtestResult").innerHTML='<div class="backtest-grid"><div><small>НЕПЕРЕСЕКАЮЩИЕСЯ ТЕСТЫ</small><b>'+total+'</b></div><div><small>ВЕРНО / НЕВЕРНО</small><b>'+wins+' / '+losses+'</b></div><div><small>HIT RATE</small><b>'+rate.toFixed(1)+'%</b></div><div><small>ПРОПУСКИ</small><b>'+skips+'</b></div></div><p>Walk-forward на '+Math.round(horizon/1000)+' сек. экспирации · окно истории около '+minutes.toFixed(1)+' мин. Сигнал считается только по прошлым тикам, результат — по цене на экспирации. Это исследовательская оценка на текущей выборке, не прогноз; спред, payout и задержка исполнения не моделируются.</p>';
   }
   function selectInstrument(symbol,otc) {
     selected={symbol,otc};
@@ -489,6 +503,8 @@
   } catch(e){}
   if($("feedInterval")&&$("timeframe"))$("feedInterval").value=$("timeframe").value;
   renderStats();renderHistory();scan();renderChart();updateLiveStatus();
+  // Re-evaluate freshness even when the upstream feed silently stalls.
+  setInterval(()=>{scan();updateLiveStatus();},5000);
   loadNews();loadCalendar();
   window.addEventListener("resize",renderChart);
   ["stake","target","stop","maxTrades","expiry"].forEach(id=>$(id)?.addEventListener("change",save));
