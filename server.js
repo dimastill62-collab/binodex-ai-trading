@@ -237,6 +237,36 @@ app.get("/api/news", async (_req, res) => {
   res.json({ ok: items.length > 0, cached: false, items, failedSources: results.filter(r => r.status === "rejected").length, updatedAt: new Date().toISOString() });
 });
 
+
+let calendarCache = { at: 0, events: [] };
+app.get("/api/calendar", async (_req, res) => {
+  res.set("Access-Control-Allow-Origin", "*");
+  res.set("Cache-Control", "public, max-age=120");
+  if (Date.now() - calendarCache.at < 180000 && calendarCache.events.length) return res.json({ ok: true, cached: true, events: calendarCache.events });
+  try {
+    const response = await fetch("https://nfs.faireconomy.media/ff_calendar_thisweek.json", {
+      headers: { "User-Agent": "BinoDex-Economic-Calendar/1.0", "Accept": "application/json" },
+      signal: AbortSignal.timeout(9000)
+    });
+    if (!response.ok) throw new Error("Calendar source HTTP " + response.status);
+    const raw = await response.json();
+    const events = (Array.isArray(raw) ? raw : []).map(e => ({
+      title: String(e.title || ""),
+      currency: String(e.country || ""),
+      date: e.date || null,
+      impact: String(e.impact || "Low"),
+      forecast: String(e.forecast || ""),
+      previous: String(e.previous || ""),
+      actual: String(e.actual || "")
+    })).filter(e => e.title && e.date).sort((a,b) => Date.parse(a.date)-Date.parse(b.date));
+    calendarCache = { at: Date.now(), events };
+    res.json({ ok: true, cached: false, events, updatedAt: new Date().toISOString() });
+  } catch (error) {
+    if (calendarCache.events.length) return res.json({ ok: true, cached: true, stale: true, events: calendarCache.events });
+    res.status(502).json({ ok: false, message: error.message, events: [] });
+  }
+});
+
 const wss = new WebSocket.Server({ server, path: "/ws/market", maxPayload: 16 * 1024 });
 // Keep browser connections alive through idle periods and detect half-open sockets.
 const browserHeartbeat = setInterval(() => {
