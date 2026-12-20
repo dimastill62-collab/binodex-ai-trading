@@ -81,7 +81,9 @@ function subscribeAll() {
 }
 
 function scheduleReconnect() {
-  if (manuallyClosing || reconnectTimer || clients.size === 0) return;
+  // Keep the upstream feed alive independently of browser tab lifetimes.
+  // Browser reconnects must not be required to restart the market connection.
+  if (manuallyClosing || reconnectTimer) return;
   upstreamState = "reconnecting";
   broadcast(status());
   reconnectTimer = setTimeout(() => {
@@ -202,7 +204,7 @@ function connectUpstream() {
     if (upstream === socket) upstream = null;
     upstreamState = "disconnected";
     broadcast({ ...status(), closeCode: code, reason: reason.toString() });
-    if (namespaceJoined || clients.size > 0) scheduleReconnect();
+    scheduleReconnect();
   });
 }
 
@@ -373,20 +375,14 @@ wss.on("connection", (client, request) => {
     console.log("[WS] browser disconnected", code, reason.toString());
     clients.delete(client);
     subscriptions.delete(client);
-    if (clients.size === 0) {
-      manuallyClosing = true;
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-      if (upstream) upstream.close();
-      upstream = null;
-      upstreamState = "disconnected";
-      manuallyClosing = false;
-    }
+    // Do not tear down the broker market feed when the last browser tab closes.
+    // The server keeps it warm and reconnects on upstream interruptions.
   });
 });
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log("BinoDex server listening on port " + PORT);
+  connectUpstream();
 });
 
 process.on("SIGTERM", () => {
