@@ -5,6 +5,9 @@
   let state = "disconnected";
   const pending = new Map();
   const trades = new Map();
+  let authResolve = null;
+  let authReject = null;
+  let authTimer = null;
   const emit = (name, detail) => window.dispatchEvent(new CustomEvent("binodex:" + name, { detail }));
   const setState = (next, message) => { state = next; emit("brokerstatus", { state, message: message || next }); };
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c==="x"?r:(r&3|8)).toString(16); }));
@@ -12,12 +15,22 @@
     if (typeof value === "string") { try { return JSON.parse(value); } catch { return null; } }
     return value && typeof value === "object" ? value : null;
   };
+  function markAuthenticated(source) {
+    if (state === "connected") return;
+    clearTimeout(authTimer);
+    setState("connected", "Демо-сессия подтверждена сообщением брокера: " + source + ".");
+    emit("brokerconnected", { url: URL, confirmedBy: source });
+    if (authResolve) authResolve({ state: "connected", confirmedBy: source });
+    authResolve = null;
+    authReject = null;
+  }
   function processMessage(message) {
     const msg = asObject(message);
     if (!msg) return;
     if (msg.type === "ping") { if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({type:"pong"})); return; }
     if (msg.type === "pong") return;
     if (msg.action === "open_trade_result") {
+      markAuthenticated("open_trade_result");
       const item = pending.get(msg.reqId);
       if (!msg.ok || !msg.data) {
         const error = new Error(msg.error || msg.message || "Брокер отклонил открытие сделки.");
@@ -42,6 +55,7 @@
       return;
     }
     if (msg.action === "balance_update" && msg.data) {
+      markAuthenticated("balance_update");
       emit("brokerbalance", msg.data);
       return;
     }
@@ -49,41 +63,43 @@
       for (const event of msg.events) {
         if (!event || !event.type || !event.data) continue;
         if (event.type === "TRADE_OPENED") {
+          markAuthenticated("TRADE_OPENED");
           const trade = event.data;
           if (trade.isDemo === true && trade.id) { trades.set(trade.id, trade); emit("brokertradeevent", { type: event.type, trade }); }
         } else if (event.type === "TRADE_CLOSED") {
+          markAuthenticated("TRADE_CLOSED");
           const trade = event.data;
           if (trade.isDemo === true && trade.id) {
             trades.set(trade.id, trade);
             emit("brokertradeclosed", { trade });
           }
         } else if (event.type === "TRADE_STATUS") {
+          markAuthenticated("TRADE_STATUS");
           emit("brokertradestatus", event.data);
         }
       }
     }
   }
   function connect() {
-    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return Promise.resolve({ state, message: "Соединение уже открывается или подключено." });
+    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+      if (state === "connected") return Promise.resolve({ state });
+      return new Promise((resolve, reject) => { authResolve = resolve; authReject = reject; });
+    }
     if (!("WebSocket" in window)) return Promise.reject(new Error("Браузер не поддерживает WebSocket."));
-    setState("connecting", "Подключаю торговый канал Binodex. Авторизация передаётся только браузером.");
+    setState("connecting", "Подключаю торговый канал Binodex. Ожидаю подтверждение DEMO-сессии.");
     return new Promise((resolve, reject) => {
       let settled = false;
-      try { socket = new WebSocket(URL); } catch (error) { setState("error", error.message); reject(error); return; }
-      const timeout = setTimeout(() => {
-        if (!settled && socket && socket.readyState !== WebSocket.OPEN) {
-          settled = true;
-          try { socket.close(); } catch {}
-          setState("error", "Тайм-аут торгового WebSocket. Проверьте авторизацию и доступность соединения.");
-          reject(new Error("Тайм-аут подключения торгового WebSocket."));
-        }
+      authResolve = value => { if (!settled) { settled = true; clearTimeout(authTimer); authResolve = null; authReject = null; resolve(value); } };
+      authReject = error => { if (!settled) { settled = true; clearTimeout(authTimer); authResolve = null; authReject = null; reject(error); } };
+      try { socket = new WebSocket(URL); } catch (error) { setState("error", error.message); authReject(error); return; }
+      authTimer = setTimeout(() => {
+        const error = new Error("WebSocket открылся, но брокер не подтвердил DEMO-сессию сообщением balance_update или торговым событием. Ордеры заблокированы.");
+        setState("error", error.message);
+        authReject(error);
+        try { if (socket) socket.close(); } catch {}
       }, 12000);
       socket.addEventListener("open", () => {
-        clearTimeout(timeout);
-        settled = true;
-        setState("connected", "Торговый WebSocket открыт. Ожидаю данные демо-счёта.");
-        emit("brokerconnected", { url: URL });
-        resolve({ state: "connected" });
+        setState("authenticating", "Транспорт WebSocket открыт. Проверяю авторизацию и демо-баланс у брокера.");
       });
       socket.addEventListener("message", event => {
         const parsed = asObject(event.data);
@@ -98,14 +114,27 @@
       socket.addEventListener("close", event => {
         clearTimeout(timeout);
         socket = null;
-        setState("disconnected", "Торговое соединение закрыто (код " + event.code + ").");
-        for (const [id, item] of pending) { clearTimeout(item.timer); item.reject(new Error("Торговое соединение закрыто до подтверждения ордера.")); pending.delete(id); }
+        const closeMessage = "Торговое соединение закрыто (код " + event.code + (event.reason ? ", " + event.reason : "") + ").";
+        setState("disconnected", closeMessage);
+        if (authReject) authReject(new Error(closeMessage));
+        clearTimeout(authTimer);
+        for (const [id, item] of pending) {
+          clearTimeout(item.timer);
+          const error = new Error("Соединение закрылось после отправки запроса. Результат ордера неизвестен; проверьте историю брокера перед повторной попыткой.");
+          error.uncertain = true;
+          item.reject(error);
+          pending.delete(id);
+        }
         emit("brokerdisconnected", { code: event.code, reason: event.reason || "" });
       });
     });
   }
   function disconnect() {
     if (socket) socket.close(1000, "User disconnected");
+    clearTimeout(authTimer);
+    if (authReject) authReject(new Error("Подключение отключено пользователем."));
+    authResolve = null;
+    authReject = null;
     socket = null;
     setState("disconnected", "Отключено пользователем.");
   }
