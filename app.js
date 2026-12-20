@@ -44,9 +44,9 @@
     const rawTime = Number(candidate.timestamp ?? candidate.time ?? candidate.ts ?? detail.receivedAt ?? Date.now());
     if (!Number.isFinite(price) || price <= 0) return null;
     const time = rawTime < 1e12 ? rawTime * 1000 : rawTime;
-    let symbol = String(candidate.symbol || $("feedSymbol")?.value || selected.symbol).toUpperCase();
-    symbol = symbol.replace(/-OTC$/,"");
-    const otc = /-OTC$/.test(String(candidate.symbol || "")) || !!$("feedOtc")?.checked;
+    const rawSymbol = String(candidate.symbol || $("feedSymbol")?.value || selected.symbol).toUpperCase();
+    const otc = /-OTC$/.test(rawSymbol);
+    const symbol = rawSymbol.replace(/-OTC$/,"");
     return {price,time,symbol,otc};
   }
   function storeTick(tick) {
