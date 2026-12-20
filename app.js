@@ -366,6 +366,7 @@
     if(saved){if(Number.isFinite(saved.balance))balance=saved.balance;if(Number.isFinite(saved.sessionStart))sessionStart=saved.sessionStart;if(Array.isArray(saved.trades))trades=saved.trades;
       for(const [key,id] of [["stake","stake"],["target","target"],["stop","stop"],["maxTrades","maxTrades"],["expiry","expiry"]])if(saved[key]!=null&&$(id))$(id).value=saved[key];}
   } catch(e){}
+  if($("feedInterval")&&$("timeframe"))$("feedInterval").value=$("timeframe").value;
   renderStats();renderHistory();scan();renderChart();updateLiveStatus();
   loadNews();
   window.addEventListener("resize",renderChart);
