@@ -244,7 +244,13 @@
     const title=$("chartTitle"); if(title)title.textContent="График · "+selected.symbol+(selected.otc?" OTC":"");
     if($("chartInstrument"))$("chartInstrument").textContent=selected.symbol+" · "+(selected.otc?"OTC":"FOREX");
     if($("chartTimeframe"))$("chartTimeframe").textContent=$("timeframe").value+" · "+bars.length+" свечей";
-    const source=$("chartSourceTag"); if(source)source.textContent=list.length?"LIVE WS":"WAITING FOR WS";
+    const source=$("chartSourceTag");
+    if(source) {
+      const last=list[list.length-1];
+      const age=last?Math.max(0,Date.now()-last.time):Infinity;
+      const fresh=age<Math.max(15000,intervalMs()*2);
+      source.textContent=fresh?"LIVE WS":(list.length?"STALE DATA":(!selected.otc&&forexMarketClosed()?"FOREX MARKET CLOSED":"WAITING FOR WS"));
+    }
     if(bars.length<2) {
       ctx.fillStyle="#778797";ctx.font="13px Manrope";ctx.textAlign="center";
       ctx.fillText(list.length?"Накопление данных — необходимо ещё несколько обновлений":(!selected.otc && forexMarketClosed()?"Forex закрыт на выходные. Переключитесь на OTC для живых котировок.":"Нет рыночных данных. Подключите WS в торговом терминале."),w/2,h/2);
@@ -386,7 +392,7 @@
     const max=Math.max(1,Number($("maxTrades").value)||5);
     if(trades.length+(pendingTrade?1:0)>=max){stopAgent("Достигнут лимит DEMO-сделок.");return;}
     if(brokerAvailable<stake){stopAgent("Недостаточно доступного демо-баланса брокера. Доступно "+money(brokerAvailable)+".");return;}
-    const fresh=s=>{const list=feeds.get(keyOf(s.symbol,s.otc))||[];const last=list[list.length-1];return last&&Date.now()-last.time<=15000;};
+    const fresh=s=>{const list=feeds.get(keyOf(s.symbol,s.otc))||[];const last=list[list.length-1];return last&&Date.now()-last.time<=Math.max(15000,intervalMs()*2);};
     const candidates=signals.filter(s=>s.direction!=="WAIT"&&s.count>=35&&fresh(s));
     const best=$("autoMarket").checked?candidates[0]:candidates.find(s=>s.symbol===selected.symbol&&s.otc===selected.otc);
     if(!best){if($("agentStatus"))$("agentStatus").textContent="Вход пропущен: нет свежего инструмента с подтверждённым сигналом.";return;}
@@ -409,7 +415,7 @@
   }
   function startAgent() {
     if(running)return;
-    const ready=signals.some(s=>s.count>=35&&s.direction!=="WAIT"&&(feeds.get(keyOf(s.symbol,s.otc))||[]).length>0);
+    const ready=signals.some(s=>{const list=feeds.get(keyOf(s.symbol,s.otc))||[];const last=list[list.length-1];return s.count>=35&&s.direction!=="WAIT"&&!!last&&Date.now()-last.time<=Math.max(15000,intervalMs()*2);});
     if(pendingTrade){$("agentStatus").textContent="Есть ордер с неизвестным или незавершённым статусом. Сначала сверьте историю DEMO-счёта брокера и снимите блокировку.";if($("brokerReconcile"))$("brokerReconcile").hidden=false;return;}
     if(!window.BinodexBroker?.isConnected()){$("agentStatus").textContent="Сначала подключите авторизованный торговый WebSocket Binodex.";return;}
     if(!ready){$("agentStatus").textContent="Нельзя запускать: подключите рыночный WS и накопите минимум 35 ценовых обновлений с подтверждённым сигналом.";return;}

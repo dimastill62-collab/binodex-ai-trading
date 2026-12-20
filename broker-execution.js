@@ -30,7 +30,6 @@
     if (msg.type === "ping") { if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({type:"pong"})); return; }
     if (msg.type === "pong") return;
     if (msg.action === "open_trade_result") {
-      markAuthenticated("open_trade_result");
       const item = pending.get(msg.reqId);
       if (!msg.ok || !msg.data) {
         const error = new Error(msg.error || msg.message || "Брокер отклонил открытие сделки.");
@@ -45,6 +44,7 @@
         emit("brokererror", { message: error.message, reqId: msg.reqId });
         return;
       }
+      markAuthenticated("open_trade_result · DEMO");
       trades.set(trade.id, trade);
       if (item) { clearTimeout(item.timer); pending.delete(msg.reqId); item.resolve({ reqId: msg.reqId, trade }); }
       emit("brokertradeopened", { reqId: msg.reqId, trade });
@@ -55,7 +55,10 @@
       return;
     }
     if (msg.action === "balance_update" && msg.data) {
-      markAuthenticated("balance_update");
+      const demo = msg.data.demo;
+      if (demo && typeof demo === "object" && (demo.total != null || demo.available != null)) {
+        markAuthenticated("balance_update · DEMO");
+      }
       emit("brokerbalance", msg.data);
       return;
     }
@@ -63,18 +66,21 @@
       for (const event of msg.events) {
         if (!event || !event.type || !event.data) continue;
         if (event.type === "TRADE_OPENED") {
-          markAuthenticated("TRADE_OPENED");
-          const trade = event.data;
-          if (trade.isDemo === true && trade.id) { trades.set(trade.id, trade); emit("brokertradeevent", { type: event.type, trade }); }
-        } else if (event.type === "TRADE_CLOSED") {
-          markAuthenticated("TRADE_CLOSED");
           const trade = event.data;
           if (trade.isDemo === true && trade.id) {
+            markAuthenticated("TRADE_OPENED · DEMO");
+            trades.set(trade.id, trade);
+            emit("brokertradeevent", { type: event.type, trade });
+          }
+        } else if (event.type === "TRADE_CLOSED") {
+          const trade = event.data;
+          if (trade.isDemo === true && trade.id) {
+            markAuthenticated("TRADE_CLOSED · DEMO");
             trades.set(trade.id, trade);
             emit("brokertradeclosed", { trade });
           }
         } else if (event.type === "TRADE_STATUS") {
-          markAuthenticated("TRADE_STATUS");
+          if (event.data.isDemo === true) markAuthenticated("TRADE_STATUS · DEMO");
           emit("brokertradestatus", event.data);
         }
       }
