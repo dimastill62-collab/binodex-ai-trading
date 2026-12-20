@@ -116,40 +116,46 @@
     return out;
   }
   function analyze(list) {
-    if (!list || list.length < 55) return {direction:"WAIT",votes:0,buy:0,sell:0,voteStrength:0,reason:"Нужно минимум 55 ценовых обновлений",rsi:null,atr:null,prices:[]};
+    if (!list || list.length < 55) return {direction:"WAIT",votes:0,buy:0,sell:0,voteStrength:0,reason:"Нужно минимум 55 уникальных ценовых обновлений",rsi:null,atr:null,prices:[]};
     const prices=list.map(x=>x.price);
     const last=prices[prices.length-1];
     const e9=ema(prices.slice(-90),9), e21=ema(prices.slice(-120),21), e50=ema(prices.slice(-180),50);
-    const r=rsi(prices);
     const fast=ema(prices.slice(-80),12), slow=ema(prices.slice(-100),26);
+    const r=rsi(prices);
     const mean=prices.slice(-20).reduce((a,b)=>a+b,0)/20;
     const variance=prices.slice(-20).reduce((a,b)=>a+(b-mean)*(b-mean),0)/20;
     const sd=Math.sqrt(variance);
     const roc=(last/prices[prices.length-6]-1)*10000;
-    const recent=prices.slice(-15);
-    const prior=prices.slice(-30,-15);
+    const recent=prices.slice(-15), prior=prices.slice(-30,-15);
     const recentMove=recent[recent.length-1]-recent[0];
     const priorMove=prior[prior.length-1]-prior[0];
-    const strategy=$("strategySelect")?.value || "consensus";
-    const sign=v=>v>0?1:v<0?-1:0;
+    const localHigh=Math.max(...prices.slice(-21,-1));
+    const localLow=Math.min(...prices.slice(-21,-1));
+    const momentum5=last-prices[prices.length-6];
+    const momentum10=last-prices[prices.length-11];
     const z=(last-mean)/(sd||1e-12);
-    const localHigh=Math.max(...prices.slice(-21,-1)),localLow=Math.min(...prices.slice(-21,-1));
-    const momentum5=prices[prices.length-1]-prices[prices.length-6];
-    const momentum10=prices[prices.length-1]-prices[prices.length-11];
-    let votes=[];
-    if(strategy==="trend") votes=[sign(e9-e21),sign(last-e50),sign(fast-slow),sign(recentMove),sign(priorMove),sign(recentMove-priorMove),sign(last-mean),sign(ema(prices.slice(-100),34)-e50)];
-    else if(strategy==="momentum") votes=[sign(roc),sign(momentum5),sign(momentum10),r>55?1:r<45?-1:0,sign(recentMove),sign(recentMove-priorMove),sign(fast-slow),sign(last-e9)];
-    else if(strategy==="reversion") votes=[z<-.7?1:z>.7?-1:0,r<35?1:r>65?-1:0,last<mean?1:last>mean?-1:0,last<mean-sd?1:last>mean+sd?-1:0,sign(mean-last),sign(e9-last),sign(fast-slow)*-1,sign(momentum5)*-1];
-    else if(strategy==="breakout") votes=[last>localHigh?1:last<localLow?-1:0,sign(momentum5),sign(momentum10),sign(recentMove),sign(recentMove-priorMove),sign(e9-e21),sign(last-e50),sign(fast-slow)];
-    else if(strategy==="priceaction") votes=[sign(momentum5),sign(momentum10),sign(recentMove),sign(recentMove-priorMove),last>localHigh?1:last<localLow?-1:0,sign(last-prices[prices.length-2]),sign(prices[prices.length-2]-prices[prices.length-3]),sign(prices[prices.length-3]-prices[prices.length-4])];
-    else votes=[sign(e9-e21),sign(last-e50),sign(fast-slow),r>55?1:r<45?-1:0,sign(roc),z>.15?1:z<-.15?-1:0,sign(recentMove),sign(recentMove-priorMove)];
-    const buy=votes.filter(x=>x===1).length;
-    const sell=votes.filter(x=>x===-1).length;
-    const threshold=Math.max(3,Math.min(8,Number($("strategyThreshold")?.value || 6)));
-    const direction=buy>=threshold && buy>sell?"UP":sell>=threshold && sell>buy?"DOWN":"WAIT";
+    const sign=v=>v>0?1:v<0?-1:0;
+    const group=votes=>{
+      const up=votes.filter(v=>v===1).length;
+      const down=votes.filter(v=>v===-1).length;
+      return up>=2&&up>down?1:down>=2&&down>up?-1:0;
+    };
+    // Four evidence groups reduce over-counting correlated indicators.
+    const trend=group([sign(e9-e21),sign(last-e50),sign(fast-slow)]);
+    const momentum=group([sign(roc),sign(momentum5),sign(momentum10)]);
+    const structure=group([sign(recentMove),sign(recentMove-priorMove),last>localHigh?1:last<localLow?-1:0]);
+    const oscillator=group([r>54?1:r<46?-1:0,z>0.2?1:z<-.2?-1:0,sign(last-e9)]);
+    const groups=[trend,momentum,structure,oscillator];
+    const buy=groups.filter(v=>v===1).length;
+    const sell=groups.filter(v=>v===-1).length;
+    let direction="WAIT",reason="Недостаточно независимых подтверждений";
+    if(buy>=3&&sell===0&&r<75){direction="UP";reason="Тренд, импульс и структура подтверждают рост";}
+    else if(sell>=3&&buy===0&&r>25){direction="DOWN";reason="Тренд, импульс и структура подтверждают снижение";}
+    else if((buy>=3&&r>=75)||(sell>=3&&r<=25)){reason="Движение перегрето: фильтр RSI блокирует сигнал";}
     const atrWindow=prices.slice(-15);
     const atr=atrWindow.slice(1).reduce((sum,p,i)=>sum+Math.abs(p-atrWindow[i]),0)/(atrWindow.length-1);
-    return {direction,buy,sell,votes:Math.max(buy,sell),voteStrength:Math.max(buy,sell),rsi:r,atr,mean,sd,roc,e9,e21,prices};
+    const strength=direction==="WAIT"?0:Math.max(buy,sell)*25;
+    return {direction,buy,sell,votes:Math.max(buy,sell),voteStrength:strength,reason,rsi:r,atr,mean,sd,roc,e9,e21,prices,groups};
   }
   function scan() {
     const market=$("market")?.value || "all";
@@ -174,12 +180,14 @@
   }
   function renderMarkets() {
     const el=$("marketList"); if(!el)return;
-    el.innerHTML=signals.map(s=>{
+    const query=String($("marketSearch")?.value||"").trim().toLowerCase();
+    const visibleSignals=signals.filter(s=>!query||(s.symbol+(s.otc?" otc":" forex")).toLowerCase().includes(query));
+    el.innerHTML=visibleSignals.map(s=>{
       const active=s.symbol===selected.symbol && s.otc===selected.otc;
       const direction=s.direction==="UP"?"up":s.direction==="DOWN"?"down":"wait";
       const feedNote = !s.fresh ? (!s.otc && forexMarketClosed() && !s.count ? "FOREX · рынок закрыт" : (s.count ? "STALE · нет свежих тиков" : "NO LIVE DATA")) : s.type+" · "+s.count+" ticks";
-      return '<button class="market-row '+(active?"selected":"")+'" data-symbol="'+safe(s.symbol)+'" data-otc="'+s.otc+'"><span class="asset">'+safe(s.symbol)+(s.otc?" · OTC":"")+'<small>'+feedNote+' · '+(s.rsi==null?"RSI —":"RSI "+s.rsi.toFixed(1))+'</small></span><span class="price">'+(s.price==null?"—":priceFormat(s.price))+'</span><span class="signal '+direction+'">'+s.direction+' '+(s.fresh?s.voteStrength+"/8":"—")+'</span></button>';
-    }).join("");
+      return '<button class="market-row '+(active?"selected":"")+'" data-symbol="'+safe(s.symbol)+'" data-otc="'+s.otc+'"><span class="asset">'+safe(s.symbol)+(s.otc?" · OTC":"")+'<small>'+feedNote+' · '+(s.rsi==null?"RSI —":"RSI "+s.rsi.toFixed(1))+'</small></span><span class="price">'+(s.price==null?"—":priceFormat(s.price))+'</span><span class="signal '+direction+'">'+s.direction+' '+(s.fresh?s.voteStrength+"/100":"—")+'</span></button>';
+    }).join("") || '<div class="empty-state"><b>Ничего не найдено</b><p>Измени поисковый запрос или фильтр рынка.</p></div>';
     const up=signals.filter(s=>s.direction==="UP"&&s.fresh).length;
     const down=signals.filter(s=>s.direction==="DOWN"&&s.fresh).length;
     const wait=signals.length-up-down;
@@ -260,6 +268,7 @@
 
   });
   $("market")?.addEventListener("change",scan);
+  $("marketSearch")?.addEventListener("input",renderMarkets);
   $("timeframe")?.addEventListener("change",()=>{if($("feedInterval")){$("feedInterval").value=$("timeframe").value;$("feedInterval").dispatchEvent(new Event("change"));}renderChart();scan();});
   $("chartRefreshBtn")?.addEventListener("click",renderChart);
   $("scanBtn")?.addEventListener("click",scan);
