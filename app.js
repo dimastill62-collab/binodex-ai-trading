@@ -21,25 +21,39 @@
   const priceFormat = n => n < 10 ? n.toFixed(5) : n < 100 ? n.toFixed(3) : n.toFixed(2);
   const safe = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function parseTick(detail) {
-    let v = detail && (detail.event || detail.data || detail);
+    const envelope = detail && typeof detail === "object" ? detail : {};
+    let v = envelope.event || envelope.data || envelope;
     if (Array.isArray(v)) v = v.length > 1 ? v[1] : v[0];
     if (Array.isArray(v) && v.length > 1 && typeof v[1] === "object") v = v[1];
     if (typeof v === "string") { try { v = JSON.parse(v); } catch { return null; } }
     if (!v || typeof v !== "object") return null;
     const candidate = v.data && typeof v.data === "object" ? v.data : v;
     const price = Number(candidate.price ?? candidate.close ?? candidate.last ?? candidate.rate ?? candidate.value);
-    const rawTime = Number(candidate.timestamp ?? candidate.time ?? candidate.ts ?? detail.receivedAt ?? Date.now());
-    if (!Number.isFinite(price) || price <= 0) return null;
+    const rawTime = Number(candidate.timestamp ?? candidate.time ?? candidate.ts ?? envelope.receivedAt ?? Date.now());
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return null;
     const time = rawTime < 1e12 ? rawTime * 1000 : rawTime;
-    const rawSymbol = String(candidate.symbol || $("feedSymbol")?.value || selected.symbol).toUpperCase();
+    const now = Date.now();
+    // Reject delayed historical frames and impossible future timestamps: neither is a live quote.
+    if (time > now + 30000 || now - time > 120000) return null;
+    const rawSymbol = String(candidate.symbol || candidate.asset || "").toUpperCase();
+    // Do not assign an unidentified upstream instrument to the currently selected market.
+    if (!rawSymbol) return null;
     const otc = /-OTC$/.test(rawSymbol);
     const symbol = rawSymbol.replace(/-OTC$/,"");
+    if (!/^[A-Z0-9._-]{3,24}\\/[A-Z0-9._-]{3,12}$/.test(symbol)) return null;
     return {price,time,symbol,otc};
   }
   function storeTick(tick) {
     const k = keyOf(tick.symbol, tick.otc);
     const list = feeds.get(k) || [];
-    if (!list.length || tick.time >= list[list.length - 1].time) {
+    const previous = list[list.length - 1];
+    if (previous && tick.time < previous.time) return;
+    if (previous && tick.time === previous.time) {
+      // Upstream timestamps can have one-second precision. Update that observation
+      // instead of counting repeated frames as independent market evidence.
+      if (previous.price === tick.price) return;
+      list[list.length - 1] = tick;
+    } else {
       list.push(tick);
       if (list.length > 2500) list.splice(0, list.length - 2500);
       feeds.set(k, list);
