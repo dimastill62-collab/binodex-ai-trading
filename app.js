@@ -473,8 +473,9 @@
     const provisional=!!a && !confirmed && a.direction!=="WAIT";
     const result=$("terminalResult");
     if(result){
-      const label=provisional?"ПРЕДВАРИТЕЛЬНЫЙ СИГНАЛ":confirmed?"ПОДТВЕРЖДЁННЫЙ СИГНАЛ":"СИГНАЛ";
-      const d=a?.direction || "WAIT", cls=d==="UP"?"up":d==="DOWN"?"down":"wait";
+      const d=a?.direction || "WAIT", hasSignal=d==="UP"||d==="DOWN";
+      const label=hasSignal?(provisional?"ПРЕДВАРИТЕЛЬНЫЙ СИГНАЛ":"ПОДТВЕРЖДЁННЫЙ СИГНАЛ"):"ПОИСК СИГНАЛА";
+      const cls=d==="UP"?"up":d==="DOWN"?"down":"wait";
       const small=!fresh
         ?"Нет свежих котировок. Ожидаю подключение рыночного потока."
         :provisional
@@ -482,7 +483,7 @@
           :confirmed
             ?"Подтверждено 5 последовательными проверками · согласие "+a.voteStrength+"/100."
             :safe(a?.reason || "Недостаточно данных для направления.");
-      result.innerHTML='<span class="terminal-result-label">'+label+' · '+safe(selected.symbol)+(selected.otc?' OTC':' FOREX')+'</span><strong class="terminal-'+cls+'">'+(d==="UP"?"▲ BUY":d==="DOWN"?"▼ SELL":"WAIT")+'</strong><small>'+small+'</small>';
+      result.innerHTML='<span class="terminal-result-label">'+label+' · '+safe(selected.symbol)+(selected.otc?' OTC':' FOREX')+'</span><strong class="terminal-'+cls+'">'+(d==="UP"?"▲ BUY":d==="DOWN"?"▼ SELL":"АНАЛИЗ...")+'</strong><small>'+small+'</small>';
     }
     if($("panelLiveState"))$("panelLiveState").textContent=fresh?"LIVE DATA":"ОЖИДАНИЕ ДАННЫХ";
     if($("terminalChartTitle"))$("terminalChartTitle").textContent=selected.symbol+(selected.otc?' · OTC':' · FOREX');
