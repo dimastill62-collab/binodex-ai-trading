@@ -134,7 +134,7 @@
       }
     };
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { pending.delete(id); reject(new Error("Брокер не подтвердил ордер за 12 секунд. Проверьте историю сделок перед повторной попыткой.")); }, 12000);
+      const timer = setTimeout(() => { pending.delete(id); const error=new Error("Брокер не подтвердил ордер за 12 секунд. Статус запроса неизвестен; проверьте историю брокера перед повторной попыткой."); error.uncertain=true; reject(error); }, 12000);
       pending.set(id, { resolve, reject, timer });
       try { socket.send(JSON.stringify(request)); }
       catch (error) { clearTimeout(timer); pending.delete(id); reject(error); }
