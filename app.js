@@ -116,46 +116,53 @@
     return out;
   }
   function analyze(list) {
-    if (!list || list.length < 55) return {direction:"WAIT",votes:0,buy:0,sell:0,voteStrength:0,reason:"Нужно минимум 55 уникальных ценовых обновлений",rsi:null,atr:null,prices:[]};
-    const prices=list.map(x=>x.price);
-    const last=prices[prices.length-1];
-    const e9=ema(prices.slice(-90),9), e21=ema(prices.slice(-120),21), e50=ema(prices.slice(-180),50);
-    const fast=ema(prices.slice(-80),12), slow=ema(prices.slice(-100),26);
-    const r=rsi(prices);
-    const mean=prices.slice(-20).reduce((a,b)=>a+b,0)/20;
-    const variance=prices.slice(-20).reduce((a,b)=>a+(b-mean)*(b-mean),0)/20;
-    const sd=Math.sqrt(variance);
-    const roc=(last/prices[prices.length-6]-1)*10000;
-    const recent=prices.slice(-15), prior=prices.slice(-30,-15);
-    const recentMove=recent[recent.length-1]-recent[0];
-    const priorMove=prior[prior.length-1]-prior[0];
-    const localHigh=Math.max(...prices.slice(-21,-1));
-    const localLow=Math.min(...prices.slice(-21,-1));
-    const momentum5=last-prices[prices.length-6];
-    const momentum10=last-prices[prices.length-11];
-    const z=(last-mean)/(sd||1e-12);
+    if (!list || list.length < 55) return {direction:"WAIT",votes:0,buy:0,sell:0,voteStrength:0,reason:"Нужно минимум 55 уникальных ценовых обновлений",rsi:null,atr:null,prices:[],indicators:[]};
+    const p=list.map(x=>x.price), last=p[p.length-1];
+    const sma=(a,n)=>a.length<n?null:a.slice(-n).reduce((s,v)=>s+v,0)/n;
+    const es=(a,n)=>{if(a.length<n)return [];const k=2/(n+1);let v=a[0];const o=[v];for(let i=1;i<a.length;i++){v=a[i]*k+v*(1-k);o.push(v);}return o;};
+    const e9=ema(p.slice(-90),9),e21=ema(p.slice(-120),21),e50=ema(p.slice(-180),50);
+    const r=rsi(p),mean=sma(p,20),s10=sma(p,10),s20=sma(p,20),s50=sma(p,50);
+    const sd=Math.sqrt(p.slice(-20).reduce((s,v)=>s+(v-mean)*(v-mean),0)/20);
     const sign=v=>v>0?1:v<0?-1:0;
-    const group=votes=>{
-      const up=votes.filter(v=>v===1).length;
-      const down=votes.filter(v=>v===-1).length;
-      return up>=2&&up>down?1:down>=2&&down>up?-1:0;
-    };
-    // Four evidence groups reduce over-counting correlated indicators.
-    const trend=group([sign(e9-e21),sign(last-e50),sign(fast-slow)]);
-    const momentum=group([sign(roc),sign(momentum5),sign(momentum10)]);
-    const structure=group([sign(recentMove),sign(recentMove-priorMove),last>localHigh?1:last<localLow?-1:0]);
-    const oscillator=group([r>54?1:r<46?-1:0,z>0.2?1:z<-.2?-1:0,sign(last-e9)]);
-    const groups=[trend,momentum,structure,oscillator];
-    const buy=groups.filter(v=>v===1).length;
-    const sell=groups.filter(v=>v===-1).length;
-    let direction="WAIT",reason="Недостаточно независимых подтверждений";
-    if(buy>=3&&sell===0&&r<75){direction="UP";reason="Тренд, импульс и структура подтверждают рост";}
-    else if(sell>=3&&buy===0&&r>25){direction="DOWN";reason="Тренд, импульс и структура подтверждают снижение";}
-    else if((buy>=3&&r>=75)||(sell>=3&&r<=25)){reason="Движение перегрето: фильтр RSI блокирует сигнал";}
-    const atrWindow=prices.slice(-15);
-    const atr=atrWindow.slice(1).reduce((sum,p,i)=>sum+Math.abs(p-atrWindow[i]),0)/(atrWindow.length-1);
-    const strength=direction==="WAIT"?0:Math.max(buy,sell)*25;
-    return {direction,buy,sell,votes:Math.max(buy,sell),voteStrength:strength,reason,rsi:r,atr,mean,sd,roc,e9,e21,prices,groups};
+    const hi=Math.max(...p.slice(-20)),lo=Math.min(...p.slice(-20)),range=hi-lo||Math.abs(last)*1e-12;
+    const stoch=(last-lo)/range*100,cciDev=p.slice(-20).reduce((s,v)=>s+Math.abs(v-mean),0)/20;
+    const cci=cciDev?(last-mean)/(0.015*cciDev):0,wpr=-100*(hi-last)/range;
+    const roc5=(last/p[p.length-6]-1)*10000,roc10=(last/p[p.length-11]-1)*10000;
+    const macdFast=es(p.slice(-100),12),macdSlow=es(p.slice(-100),26);
+    const macd=macdFast.map((v,i)=>v-(macdSlow[i]??v)),macdHist=macd[macd.length-1]-(ema(macd.slice(-40),9)??0);
+    const priorHi=Math.max(...p.slice(-21,-1)),priorLo=Math.min(...p.slice(-21,-1));
+    const a=p.slice(-20),changes=a.slice(1).map((v,i)=>v-a[i]);
+    const efficiency=changes.reduce((s,v)=>s+v,0)/(changes.reduce((s,v)=>s+Math.abs(v),0)||1);
+    const mx=9.5,my=a.reduce((s,v)=>s+v,0)/a.length;
+    let num=0,den=0;for(let i=0;i<a.length;i++){num+=(i-mx)*(a[i]-my);den+=(i-mx)*(i-mx);}
+    const slope=den?num/den:0;
+    const recent=p.slice(-15),prior=p.slice(-30,-15);
+    const rm=recent[14]-recent[0],pm=prior[14]-prior[0];
+    const bb=(last-(mean-2*sd))/((4*sd)||1e-12);
+    const atr=changes.reduce((s,v)=>s+Math.abs(v),0)/(changes.length||1);
+    const indicators=[
+      ["EMA 9/21",sign(e9-e21)],["EMA 21/50",sign(e21-e50)],["Цена / EMA 50",sign(last-e50)],
+      ["MACD",sign(macdHist)],["RSI 14",r>52?1:r<48?-1:0],
+      ["Stochastic",stoch>55&&stoch<90?1:stoch<45&&stoch>10?-1:0],
+      ["CCI 20",cci>25?1:cci< -25?-1:0],
+      ["Williams %R",wpr> -45&&wpr< -10?1:wpr< -55&&wpr> -90?-1:0],
+      ["ROC 5",sign(roc5)],["ROC 10",sign(roc10)],
+      ["Momentum 5",sign(last-p[p.length-6])],["Momentum 10",sign(last-p[p.length-11])],
+      ["SMA 10/20",sign(s10-s20)],["SMA 20/50",sign(s20-s50)],
+      ["Bollinger midline",sign(last-mean)],
+      ["Bollinger %B",bb>0.55&&bb<0.95?1:bb<0.45&&bb>0.05?-1:0],
+      ["Donchian breakout",last>priorHi?1:last<priorLo?-1:0],
+      ["Linear regression",sign(slope)],
+      ["Directional efficiency",efficiency>0.12?1:efficiency< -0.12?-1:0],
+      ["Swing structure",rm>0&&rm>pm?1:rm<0&&rm<pm?-1:0]
+    ];
+    const buy=indicators.filter(x=>x[1]===1).length,sell=indicators.filter(x=>x[1]===-1).length;
+    let direction="WAIT",reason="20 индикаторов не дали достаточного согласия";
+    if(buy>=14&&sell<=3&&r<75){direction="UP";reason="Не менее 14 из 20 индикаторов подтверждают рост";}
+    else if(sell>=14&&buy<=3&&r>25){direction="DOWN";reason="Не менее 14 из 20 индикаторов подтверждают снижение";}
+    else if((buy>=14&&r>=75)||(sell>=14&&r<=25))reason="RSI блокирует сигнал из-за перегретого движения";
+    const strength=direction==="WAIT"?0:Math.round(Math.max(buy,sell)/20*100);
+    return {direction,buy,sell,votes:Math.max(buy,sell),voteStrength:strength,reason,rsi:r,atr,mean,sd,roc:roc5,e9,e21,prices:p,indicators};
   }
   // Signal hysteresis: only publish a direction after 3 consecutive fresh
   // observations agree. This prevents BUY/SELL flicker on individual ticks.
@@ -398,7 +405,7 @@
     if($("terminalChartTitle"))$("terminalChartTitle").textContent=selected.symbol+(selected.otc?' · OTC':' · FOREX');
     if($("terminalChartPrice"))$("terminalChartPrice").textContent='Цена: '+(last?priceFormat(last.price):'—');
     if($("terminalSignalDetails"))$("terminalSignalDetails").textContent=a.reason+' · Подтверждения: '+a.buy+' вверх / '+a.sell+' вниз · Наблюдений: '+list.length;
-    if($("terminalIndicators"))$("terminalIndicators").innerHTML='<div>EMA 9 / 21 <b>'+(a.e9&&a.e21?a.e9.toFixed(5)+' / '+a.e21.toFixed(5):'—')+'</b></div><div>RSI 14 <b>'+(a.rsi==null?'—':a.rsi.toFixed(1))+'</b></div><div>Импульс <b>'+(a.roc==null?'—':a.roc.toFixed(3)+' bp')+'</b></div><div>ATR <b>'+(a.atr==null?'—':a.atr.toFixed(5))+'</b></div>';
+    if($("terminalIndicators"))$("terminalIndicators").innerHTML='<div class="indicator-summary">АНАЛИЗ 20 ИНДИКАТОРОВ · BUY '+a.buy+' / SELL '+a.sell+' / NEUTRAL '+(20-a.buy-a.sell)+'</div>'+((a.indicators||[]).map(x=>'<div class="indicator-row"><span>'+safe(x[0])+'</span><b class="'+(x[1]===1?'up':x[1]===-1?'down':'wait')+'">'+(x[1]===1?'BUY':x[1]===-1?'SELL':'NEUTRAL')+'</b></div>').join(''));
     if($("terminalForecast"))$("terminalForecast").textContent=a.direction==='WAIT'?'Нет подтверждённого направления. Прогноз не строится до появления достаточной истории.':'Технический уклон: '+(a.direction==='UP'?'вверх':'вниз')+'. '+a.reason+'. Оценка не является гарантией движения цены.';
   }
   $("terminalAsset")?.addEventListener("change",e=>{const [symbol,otc]=e.target.value.split("|");selectInstrument(symbol,otc==="true");updateTerminal();});
