@@ -57,8 +57,11 @@
     const interval = $("feedInterval").value;
     const otc = $("feedOtc").checked;
     if ($("feedAll") && $("feedAll").checked) {
-      const symbols = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
-      return { type: "subscribe_many", subscriptions: symbols.map(symbol => ({ symbol, interval, otc })) };
+      const forex = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
+      const otcSymbols = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD"];
+      const subscriptions = forex.map(symbol => ({ symbol, interval, otc: false }));
+      if (otc) subscriptions.push(...otcSymbols.map(symbol => ({ symbol, interval, otc: true })));
+      return { type: "subscribe_many", subscriptions };
     }
     return { type: "subscribe", symbol: $("feedSymbol").value, interval, otc };
   }
@@ -76,8 +79,8 @@
     $("feedDisconnect").disabled = !connected;
   }
 
-  setStatus("ready", "Модуль подключения загружен. Нажмите «Подключить WS».");
-  log("Модуль market-feed.js загружен (build 20261220-6, multi-market live tick bridge).");
+  setStatus("disconnected", "Модуль загружен. Рыночный WebSocket ещё не подключён.");
+  log("Модуль market-feed.js загружен (build 20261220-7, Forex + OTC subscriptions).");
 
   async function connect() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
