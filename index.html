@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261220-expirymatrix1">
+  <link rel="stylesheet" href="styles.css?v=20261220-autotrader1">
   <title>BinoDex Signals</title>
 </head>
 <body class="signals-page">
@@ -52,7 +52,27 @@
       <article><span>WAIT · ОЖИДАНИЕ</span><strong id="signalCountWait">0</strong><small>Нет подтверждённого входа</small></article>
     </section>
 
-    <section class="panel feed-panel signals-feed" id="marketFeedPanel">
+
+    <section class="panel auto-trader-panel" id="autoTrader">
+      <div class="panel-head"><div><div class="eyebrow">03 / AUTOMATION CONTROL</div><h2>Автотрейдер</h2><p class="section-intro">Параметры стратегии и контроль риска для будущего подключения к разрешённому торговому API.</p></div><span class="tag auto-blocked" id="autoTraderState">ИСПОЛНЕНИЕ ЗАБЛОКИРОВАНО</span></div>
+      <div class="auto-trader-notice"><b>Торговый API не подключён</b><span>Сейчас сайт получает только рыночные котировки. Настройки ниже не отправляют ордера и не изменяют баланс брокера.</span></div>
+      <div class="auto-trader-grid">
+        <label>АКТИВ<select id="autoAsset"><option value="USD/JPY|true">USD/JPY · OTC</option><option value="USD/CAD|true">USD/CAD · OTC</option><option value="EUR/USD|true">EUR/USD · OTC</option><option value="GBP/USD|true">GBP/USD · OTC</option><option value="EUR/JPY|true">EUR/JPY · OTC</option><option value="AUD/USD|true">AUD/USD · OTC</option><option value="GBP/JPY|true">GBP/JPY · OTC</option><option value="EUR/GBP|true">EUR/GBP · OTC</option><option value="USD/CHF|true">USD/CHF · OTC</option><option value="NZD/USD|true">NZD/USD · OTC</option><option value="USD/JPY|false">USD/JPY · Forex</option><option value="EUR/USD|false">EUR/USD · Forex</option><option value="GBP/USD|false">GBP/USD · Forex</option></select></label>
+        <label>ЭКСПИРАЦИЯ<select id="autoExpiry"><option value="5">5 секунд</option><option value="10">10 секунд</option><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="45">45 секунд</option><option value="60" selected>1 минута</option><option value="300">5 минут</option></select></label>
+        <label>СУММА СДЕЛКИ ($)<input id="autoAmount" type="number" min="1" max="10000" step="0.5" value="1"></label>
+        <label>МАКС. СДЕЛОК ЗА СЕССИЮ<input id="autoMaxTrades" type="number" min="1" max="100" step="1" value="5"></label>
+        <label>ДНЕВНОЙ ЛИМИТ УБЫТКА ($)<input id="autoLossLimit" type="number" min="1" max="100000" step="1" value="10"></label>
+        <label>МИНИМАЛЬНАЯ СИЛА СИГНАЛА (%)<input id="autoMinStrength" type="number" min="50" max="100" step="1" value="80"></label>
+      </div>
+      <div class="auto-trader-options">
+        <label><input id="autoConfirmOnly" type="checkbox" checked> Только подтверждённые сигналы</label>
+        <label><input id="autoStopAfterLoss" type="checkbox" checked> Остановить после достижения лимита убытка</label>
+      </div>
+      <div class="auto-trader-actions"><button class="primary-btn" id="autoValidateBtn" type="button">Проверить настройки</button><button class="soft-btn" id="autoStartBtn" type="button" disabled title="Нет подтверждённого торгового API">Запуск автотрейдера недоступен</button></div>
+      <div class="auto-trader-feedback" id="autoTraderFeedback" role="status" aria-live="polite">Заполни параметры и нажми «Проверить настройки». Реальные и демо-ордера не отправляются.</div>
+      <div class="auto-trader-foot"><span>РЕЖИМ: MARKET DATA ONLY</span><span>ORDER EXECUTION: DISABLED</span></div>
+    </section>
+\n    <section class="panel feed-panel signals-feed" id="marketFeedPanel">
       <div class="panel-head"><div><div class="eyebrow">01 / LIVE DATA</div><h2>Рыночный поток</h2></div><span class="tag" id="feedState">DISCONNECTED</span></div>
       <p class="section-intro">Котировки поступают через серверный WebSocket-шлюз. Подключение запускается автоматически; при обрыве включается повторное соединение.</p>
       <div class="feed-controls">
@@ -77,6 +97,6 @@
   </main>
   <script src="app.js?v=20261220-buy-sell-only1"></script>
   <script src="market-feed.js?v=20261220-signals2"></script>
-  <script src="telegram-miniapp.js?v=20261220-stable5ticks"></script>
+  <script src="telegram-miniapp.js?v=20261220-stable5ticks"></script>\n  <script src="auto-trader.js?v=20261220-ui1"></script>
 </body>
 </html>
