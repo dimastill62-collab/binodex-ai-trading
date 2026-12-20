@@ -31,8 +31,9 @@
       return;
     }
 
-    const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    socket = new WebSocket(protocol + "//" + location.host + "/ws/market");
+    // The static-site URL has no WebSocket server. Always connect to the dedicated Node.js gateway.
+    const gatewayUrl = "wss://binodex-ai-trading-server.onrender.com/ws/market";
+    socket = new WebSocket(gatewayUrl);
     setStatus("connecting", "Подключение к серверному шлюзу...");
     setButtons(true);
 
