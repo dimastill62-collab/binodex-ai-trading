@@ -156,11 +156,49 @@
     const strength=direction==="WAIT"?0:Math.max(buy,sell)*25;
     return {direction,buy,sell,votes:Math.max(buy,sell),voteStrength:strength,reason,rsi:r,atr,mean,sd,roc,e9,e21,prices,groups};
   }
+  // Signal hysteresis: only publish a direction after 3 consecutive fresh
+  // observations agree. This prevents BUY/SELL flicker on individual ticks.
+  const stableSignals = new Map();
+  function analyzeStable(key, list) {
+    const raw = analyze(list);
+    const last = list && list[list.length - 1];
+    let state = stableSignals.get(key);
+    if (!state) state = { lastTick: "", candidate: "WAIT", streak: 0, direction: "WAIT", reason: "Ожидание подтверждения направления" };
+    const tickId = last ? String(last.time) + "|" + String(last.price) : "";
+    if (tickId && tickId !== state.lastTick) {
+      state.lastTick = tickId;
+      if (raw.direction === state.candidate) state.streak += 1;
+      else { state.candidate = raw.direction; state.streak = 1; }
+      if (state.streak >= 3 && state.direction !== state.candidate) {
+        state.direction = state.candidate;
+        state.reason = raw.reason;
+      }
+    }
+    const fresh = !!last && Date.now() - last.time <= Math.max(15000, intervalMs() * 2);
+    if (!fresh) {
+      state.direction = "WAIT";
+      state.candidate = "WAIT";
+      state.streak = 0;
+      state.reason = "Ожидание свежих котировок";
+    }
+    stableSignals.set(key, state);
+    const confirmed = state.direction === raw.direction;
+    return {
+      ...raw,
+      direction: state.direction,
+      voteStrength: state.direction === "WAIT" ? 0 : (confirmed ? raw.voteStrength : 75),
+      reason: state.direction === "WAIT"
+        ? (state.reason || "Нужно 3 последовательных подтверждения")
+        : (confirmed ? raw.reason : "Сигнал удерживается: проверка смены направления"),
+      confirmationCount: state.streak,
+      pendingDirection: state.candidate
+    };
+  }
   function scan() {
     const market=$("market")?.value || "all";
     signals=symbols.filter(s=>market==="all"||(market==="forex"&&!s.otc)||(market==="otc"&&s.otc)).map(s=>{
       const list=feeds.get(keyOf(s.symbol,s.otc)) || [];
-      const a=analyze(list);
+      const a=analyzeStable(keyOf(s.symbol,s.otc),list);
       const last=list[list.length-1];
       const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
       const result={...s,...a,price:last?.price || null,count:list.length,fresh};
@@ -276,7 +314,7 @@
   $("feedOtc")?.addEventListener("change",()=>{selected.symbol=$("feedSymbol").value;selected.otc=$("feedOtc").checked;scan();renderChart();});
 
   function updateTerminal() {
-    const a=analyze(currentFeed()), list=currentFeed(), last=list[list.length-1];
+    const list=currentFeed(), a=analyzeStable(currentKey(),list), last=list[list.length-1];
     const result=$("terminalResult");
     if(result){const d=a.direction,cls=d==="UP"?"up":d==="DOWN"?"down":"wait";result.innerHTML='<span class="terminal-result-label">СИГНАЛ · '+safe(selected.symbol)+(selected.otc?' OTC':' FOREX')+'</span><strong class="terminal-'+cls+'">'+(d==="UP"?"▲ BUY":d==="DOWN"?"▼ SELL":"WAIT")+'</strong><small>'+(last?'Цена '+priceFormat(last.price)+' · '+list.length+' тиков':'Нет свежих котировок')+' · '+(d==="WAIT"?'Недостаточно подтверждений':'Сила '+a.voteStrength+'/100')+'</small>';}
     if($("panelLiveState"))$("panelLiveState").textContent=last&&Date.now()-last.time<Math.max(15000,intervalMs()*2)?"LIVE DATA":"ОЖИДАНИЕ ДАННЫХ";
