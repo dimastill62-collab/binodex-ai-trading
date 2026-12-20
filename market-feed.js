@@ -11,6 +11,37 @@
   let reconnectTimer = null;
   let reconnectDelay = 1500;
   let userDisconnected = false;
+  let gatewayReadyPromise = null;
+  const gatewayUrl = "wss://binodex-ai-trading-server.onrender.com/ws/market";
+  const healthUrl = "https://binodex-ai-trading-server.onrender.com/api/health";
+
+  async function ensureGatewayReady() {
+    if (gatewayReadyPromise) return gatewayReadyPromise;
+    gatewayReadyPromise = (async () => {
+      const deadline = Date.now() + 65000;
+      let lastError = "Сервер запускается на Render...";
+      while (Date.now() < deadline) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        try {
+          const response = await fetch(healthUrl + "?t=" + Date.now(), { cache: "no-store", signal: controller.signal });
+          if (response.ok) {
+            const health = await response.json();
+            if (health && health.ok) return health;
+            lastError = "Сервер отвечает, но ещё не готов.";
+          } else lastError = "Сервер отвечает с HTTP " + response.status;
+        } catch (error) {
+          lastError = error.name === "AbortError" ? "Ожидание запуска сервера..." : error.message;
+        } finally { clearTimeout(timeout); }
+        await new Promise(resolve => setTimeout(resolve, 1500));
+      }
+      throw new Error("Сервер не запустился за 65 секунд. " + lastError);
+    })().finally(() => { gatewayReadyPromise = null; });
+    return gatewayReadyPromise;
+  }
+
+  // Wake the free Render instance as soon as the terminal page is opened.
+  ensureGatewayReady().catch(() => {});
 
   function setStatus(label, message) {
     state.textContent = label.toUpperCase();
@@ -28,9 +59,9 @@
   }
 
   setStatus("ready", "Модуль подключения загружен. Нажмите «Подключить WS».");
-  log("Модуль market-feed.js загружен (build 20261220-2).");
+  log("Модуль market-feed.js загружен (build 20261220-4, gateway warm-up).");
 
-  function connect() {
+  async function connect() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
     userDisconnected = false;
     clearTimeout(reconnectTimer);
@@ -38,10 +69,18 @@
       setStatus("unsupported", "Браузер не поддерживает WebSocket.");
       return;
     }
-
-    // The static-site URL has no WebSocket server. Always connect to the dedicated Node.js gateway.
-    const gatewayUrl = "wss://binodex-ai-trading-server.onrender.com/ws/market";
-    log("Открываю соединение: " + gatewayUrl);
+    setButtons(false);
+    setStatus("warming", "Проверяю готовность сервера Render...");
+    log("Проверяю /api/health перед открытием WebSocket.");
+    try { await ensureGatewayReady(); }
+    catch (error) {
+      setStatus("error", error.message);
+      log(error.message);
+      setButtons(false);
+      return;
+    }
+    if (userDisconnected) return;
+    log("Сервер готов. Открываю WebSocket: " + gatewayUrl);
     try { socket = new WebSocket(gatewayUrl); } catch (error) { setButtons(false); setStatus("error", "Ошибка создания WebSocket: " + error.message); log(error.stack || error.message); return; }
     setStatus("connecting", "Подключение к серверному шлюзу...");
     setButtons(true);
