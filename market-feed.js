@@ -8,6 +8,9 @@
   let socket = null;
   let eventCount = 0;
   let lastLog = "Диагностика рыночного потока появится здесь.";
+  let reconnectTimer = null;
+  let reconnectDelay = 1500;
+  let userDisconnected = false;
 
   function setStatus(label, message) {
     state.textContent = label.toUpperCase();
@@ -29,6 +32,8 @@
 
   function connect() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
+    userDisconnected = false;
+    clearTimeout(reconnectTimer);
     if (!("WebSocket" in window)) {
       setStatus("unsupported", "Браузер не поддерживает WebSocket.");
       return;
@@ -52,7 +57,8 @@
         otc: $("feedOtc").checked
       };
       socket.send(JSON.stringify(message));
-      setStatus("connected", "Соединение с локальным шлюзом установлено; ожидается подтверждение upstream.");
+      reconnectDelay = 1500;
+      setStatus("connected", "Соединение с серверным шлюзом установлено; ожидается поток котировок.");
       log({ sent: message, at: new Date().toISOString() });
     });
 
@@ -81,12 +87,21 @@
     socket.addEventListener("close", (event) => {
       clearTimeout(connectWatchdog);
       setButtons(false);
-      setStatus("disconnected", "Соединение закрыто (код " + event.code + ").");
       socket = null;
+      if (!userDisconnected) {
+        setStatus("reconnecting", "Соединение прервано (код " + event.code + "). Повторное подключение...");
+        log("WebSocket закрыт неожиданно. Автоповтор через " + Math.round(reconnectDelay / 1000) + " сек.");
+        reconnectTimer = setTimeout(connect, reconnectDelay);
+        reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+      } else {
+        setStatus("disconnected", "Отключено пользователем.");
+      }
     });
   }
 
   function disconnect() {
+    userDisconnected = true;
+    clearTimeout(reconnectTimer);
     if (socket) socket.close(1000, "User disconnected");
     socket = null;
     setButtons(false);
