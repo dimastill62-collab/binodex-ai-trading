@@ -182,6 +182,8 @@ function validSubscription(message) {
 }
 
 app.get("/api/health", (_req, res) => {
+  res.set("Access-Control-Allow-Origin", "*");
+  res.set("Cache-Control", "no-store");
   res.json({ ok: true, service: "binodex-market-gateway", ...status(), timestamp: Date.now() });
 });
 
