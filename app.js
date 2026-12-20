@@ -212,10 +212,12 @@
     const last = list && list[list.length - 1];
     let state = stableSignals.get(key);
     if (!state) state = {
-      lastTick: "", candidate: "WAIT", streak: 0,
+      lastTick: "", candidate: "WAIT", streak: 0, neutralStreak: 0,
       direction: "WAIT", strength: 0,
       reason: "Нужно 5 последовательных подтверждений"
     };
+    // Migrate an older in-memory state created before neutralStreak existed.
+    if (!Number.isFinite(state.neutralStreak)) state.neutralStreak = 0;
 
     const tickId = last ? String(last.time) : "";
     if (tickId && tickId !== state.lastTick) {
@@ -223,13 +225,22 @@
       if (raw.direction === "WAIT") {
         state.candidate = "WAIT";
         state.streak = 0;
-        // Do not flip a confirmed signal to WAIT because of one noisy reading.
+        state.neutralStreak += 1;
+        // Brief neutral readings do not flicker the signal. Five consecutive
+        // neutral readings expire it, preventing an old direction lingering.
+        if (state.neutralStreak >= 5) {
+          state.direction = "WAIT";
+          state.strength = 0;
+          state.reason = "Подтверждение направления потеряно: 5 нейтральных проверок";
+        }
       } else if (raw.direction === state.direction) {
         state.candidate = "WAIT";
         state.streak = 0;
+        state.neutralStreak = 0;
         state.strength = raw.voteStrength;
         state.reason = raw.reason;
       } else {
+        state.neutralStreak = 0;
         if (raw.direction === state.candidate) state.streak += 1;
         else { state.candidate = raw.direction; state.streak = 1; }
         if (state.streak >= 5) {
