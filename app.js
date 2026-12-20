@@ -15,8 +15,8 @@
   let selected = {symbol:"USD/JPY",otc:true};
   let signals = [];
   let trades = [];
-  let balance = 1000;
-  let sessionStart = 1000;
+  let balance = 0;
+  let sessionStart = 0;
   let running = false;
   let scanTimer = null;
   let pendingTrade = null;
@@ -362,10 +362,13 @@
 
   function renderStats() {
     const wins=trades.filter(t=>t.result>0).length,losses=trades.filter(t=>t.result<0).length;
-    if($("balance"))$("balance").textContent=money(balance);
+    if($("balance"))$("balance").textContent=brokerBalanceSeen?money(balance):"—";
     if($("tradeCount"))$("tradeCount").textContent=String(trades.length);
     if($("winLoss"))$("winLoss").textContent=wins+" / "+losses;
-    if($("pnl")){$("pnl").textContent=(balance-sessionStart>=0?"+":"")+money(balance-sessionStart);$("pnl").style.color=balance>=sessionStart?"var(--green)":"var(--red)";}
+    if($("pnl")){
+      $("pnl").textContent=brokerBalanceSeen?((balance-sessionStart>=0?"+":"")+money(balance-sessionStart)):"—";
+      $("pnl").style.color=!brokerBalanceSeen?"var(--muted)":(balance>=sessionStart?"var(--green)":"var(--red)");
+    }
     if($("winRate"))$("winRate").textContent=trades.length?(wins/trades.length*100).toFixed(1)+"% · демо-результат":"Нет завершённых сделок";
   }
   function renderHistory() {
@@ -464,7 +467,15 @@
   $("startBtn")?.addEventListener("click",startAgent);
   $("stopBtn")?.addEventListener("click",()=>stopAgent("Автотрейдер остановлен пользователем."));
   $("resetBtn")?.addEventListener("click",()=>{
-    stopAgent("Демо-сессия сброшена.");pendingTrade=null;balance=1000;sessionStart=1000;trades=[];
+    if(pendingTrade){
+      if($("agentStatus"))$("agentStatus").textContent="Сброс заблокирован: сначала дождитесь закрытия ордера или сверьте его статус в DEMO-истории брокера.";
+      if($("brokerReconcile"))$("brokerReconcile").hidden=false;
+      return;
+    }
+    if(running)stopAgent("Автотрейдер остановлен перед сбросом локальной статистики.");
+    if(!confirm("Сбросить локальную историю сделок и начать новый отсчёт PnL от текущего подтверждённого DEMO-баланса? Баланс брокера не изменяется."))return;
+    trades=[];
+    if(brokerBalanceSeen)sessionStart=balance;
     renderStats();renderHistory();save();
   });
   $("feedSymbol")?.addEventListener("change",()=>{selected.symbol=$("feedSymbol").value;selected.otc=!!$("feedOtc").checked;scan();renderChart();});
@@ -473,7 +484,7 @@
   window.addEventListener("binodex:viewchange",e=>{if(e.detail?.view==="chart")renderChart();if(e.detail?.view==="sentiment"){renderSentiment();renderVolatility();}if(e.detail?.view==="news")loadNews();if(e.detail?.view==="calendar")loadCalendar();});
   try {
     const saved=JSON.parse(localStorage.getItem(STORE)||"null");
-    if(saved){if(Number.isFinite(saved.balance))balance=saved.balance;if(Number.isFinite(saved.sessionStart))sessionStart=saved.sessionStart;if(Array.isArray(saved.trades))trades=saved.trades;
+    if(saved){if(Array.isArray(saved.trades))trades=saved.trades;
       for(const [key,id] of [["stake","stake"],["target","target"],["stop","stop"],["maxTrades","maxTrades"],["expiry","expiry"]])if(saved[key]!=null&&$(id))$(id).value=saved[key];}
   } catch(e){}
   if($("feedInterval")&&$("timeframe"))$("feedInterval").value=$("timeframe").value;

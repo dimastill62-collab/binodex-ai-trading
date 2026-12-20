@@ -1,9 +1,0 @@
-services:
-  - type: web
-    name: binodex-ai-trading
-    runtime: node
-    plan: free
-    buildCommand: npm install
-    startCommand: npm start
-    healthCheckPath: /api/health
-    autoDeploy: true
