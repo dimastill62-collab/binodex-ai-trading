@@ -264,3 +264,10 @@ html.telegram-miniapp .readonly-label{font-size:8px}
   html.telegram-miniapp .signal-summary article{padding:10px 8px}
   html.telegram-miniapp .signals-feed,html.telegram-miniapp .signals-scanner{padding:13px}
 }
+
+.market-search{display:grid;gap:7px;min-width:150px;color:var(--muted);font:9px 'DM Mono';letter-spacing:1px}
+.market-search input{width:100%;min-height:38px;padding:9px 11px;border:1px solid #344451;border-radius:8px;background:#141e27;color:var(--text);font:11px Manrope;outline:none}
+.market-search input:focus{border-color:#91b7b0}
+.signal{font-variant-numeric:tabular-nums}
+.signals-scanner-head .scanner-actions{align-items:end}
+@media(max-width:650px){.market-search{min-width:100%;flex-basis:100%}.signals-scanner-head .scanner-actions{width:100%}.market-filter{flex:1}}
