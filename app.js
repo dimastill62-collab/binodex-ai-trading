@@ -313,7 +313,7 @@
   function settleTrade() {
     if(!pendingTrade)return;
     const p=pendingTrade;pendingTrade=null;
-    const list=currentFeed();const latest=list[list.length-1];
+    const list=feeds.get(p.key)||[];const latest=list[list.length-1];
     if(!latest || Date.now()-latest.time>30000) {
       if($("agentStatus"))$("agentStatus").textContent="Сделка не рассчитана: поток котировок устарел. Результат не подменён.";
       return;
@@ -332,16 +332,19 @@
   }
   function openDemoTrade() {
     if(!running||pendingTrade)return;
-    const list=currentFeed(),a=analyze(list),latest=list[list.length-1];
     const stake=Math.max(1,Math.min(100,Number($("stake").value)||5));
     const max=Math.max(1,Number($("maxTrades").value)||5);
     if(trades.length>=max){stopAgent("Достигнут лимит демо-сделок.");return;}
     if(balance<stake){stopAgent("Недостаточно демо-баланса.");return;}
-    if(!latest||Date.now()-latest.time>15000||a.direction==="WAIT"){
-      if($("agentStatus"))$("agentStatus").textContent="Вход пропущен: нет свежих котировок или подтверждённого сигнала.";
+    const fresh=s=>{const list=feeds.get(keyOf(s.symbol,s.otc))||[];const last=list[list.length-1];return last&&Date.now()-last.time<=15000;};
+    const candidates=signals.filter(s=>s.direction!=="WAIT"&&s.count>=35&&fresh(s));
+    const best=$("autoMarket").checked?candidates[0]:candidates.find(s=>s.symbol===selected.symbol&&s.otc===selected.otc);
+    if(!best){
+      if($("agentStatus"))$("agentStatus").textContent="Вход пропущен: нет свежего инструмента с подтверждённым сигналом.";
       return;
     }
-    pendingTrade={asset:selected.symbol+(selected.otc?" OTC":""),side:a.direction,entry:latest.price,stake,expires:Date.now()+expiryMs()};
+    const list=feeds.get(keyOf(best.symbol,best.otc))||[],latest=list[list.length-1];
+    pendingTrade={key:keyOf(best.symbol,best.otc),asset:best.symbol+(best.otc?" OTC":" FOREX"),side:best.direction,entry:latest.price,stake,expires:Date.now()+expiryMs()};
     if($("agentStatus"))$("agentStatus").textContent="Демо-сделка открыта по WS "+priceFormat(latest.price)+" · "+a.direction+". Ожидание экспирации.";
     setTimeout(()=>{if(pendingTrade&&pendingTrade.expires<=Date.now()){settleTrade();}},expiryMs()+100);
   }
