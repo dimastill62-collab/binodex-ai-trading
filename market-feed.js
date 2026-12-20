@@ -90,7 +90,7 @@
       setStatus("unsupported", "Браузер не поддерживает WebSocket.");
       return;
     }
-    setButtons(false);
+    setButtons(true);
     setStatus("warming", "Проверяю готовность сервера Render...");
     log("Проверяю /api/health перед открытием WebSocket.");
     try { await ensureGatewayReady(); }
@@ -168,4 +168,7 @@
   $("feedConnect").addEventListener("click", connect);
   $("feedDisconnect").addEventListener("click", disconnect);
   ["feedSymbol", "feedInterval", "feedOtc", "feedAll"].forEach((id) => $(id).addEventListener("change", sendSubscription));
+
+  // Start collecting live market data automatically when the terminal loads.
+  connect();
 })();
