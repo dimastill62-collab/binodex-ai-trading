@@ -204,7 +204,7 @@
     canvas.width=w*dpr; canvas.height=h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
     const title=$("chartTitle"); if(title)title.textContent="График · "+selected.symbol+(selected.otc?" OTC":"");
     if($("chartInstrument"))$("chartInstrument").textContent=selected.symbol+" · "+(selected.otc?"OTC":"FOREX");
-    if($("chartTimeframe"))$("chartTimeframe").textContent=$("timeframe").value+" · "+bars.length+" свечей";
+    if($("chartTimeframe"))$("chartTimeframe").textContent=($("timeframe")?.value||$("feedInterval")?.value||"1m")+" · "+bars.length+" свечей";
     const source=$("chartSourceTag");
     if(source) {
       const last=list[list.length-1];
