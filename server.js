@@ -37,6 +37,20 @@ let upstreamFrameCount = 0;
 let tickFrameCount = 0;
 let diagnosticFramesLogged = 0;
 
+// Keep the browser status current and recover half-open upstream sockets.
+const upstreamWatchdog = setInterval(() => {
+  if (!upstream || upstream.readyState !== WebSocket.OPEN) return;
+  const silenceMs = lastUpstreamMessageAt ? Date.now() - lastUpstreamMessageAt : 0;
+  if (upstreamState === "connected" && silenceMs > 65000) {
+    console.warn("[UPSTREAM] no Engine.IO frames for", silenceMs, "ms; forcing reconnect");
+    upstreamState = "stale";
+    broadcast({ ...status(), message: "Upstream heartbeat timed out; reconnecting." });
+    upstream.close(4002, "Upstream heartbeat timeout");
+    return;
+  }
+  broadcast(status());
+}, 10000);
+
 function sendJson(socket, payload) {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
 }
@@ -146,8 +160,9 @@ function connectUpstream() {
       return;
     }
     // Engine.IO ping/pong.
-    if (packet === "2") {
-      if (socket.readyState === WebSocket.OPEN) socket.send("3");
+    if (packet.startsWith("2")) {
+      // Engine.IO v4 ping may carry a payload; echo it in the pong frame.
+      if (socket.readyState === WebSocket.OPEN) socket.send("3" + packet.slice(1));
       return;
     }
     if (packet.startsWith("40/graphic")) {
@@ -398,6 +413,7 @@ server.listen(PORT, "0.0.0.0", () => {
 
 process.on("SIGTERM", () => {
   clearInterval(browserHeartbeat);
+  clearInterval(upstreamWatchdog);
   manuallyClosing = true;
   clearTimeout(reconnectTimer);
   if (upstream) upstream.close();
