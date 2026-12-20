@@ -20,6 +20,7 @@
   let running = false;
   let scanTimer = null;
   let pendingTrade = null;
+  try { const unresolved=JSON.parse(localStorage.getItem("binodex_pending_order")||"null"); if(unresolved&&unresolved.reqId) pendingTrade=unresolved; } catch {}
   let brokerBalanceSeen = false;
   let brokerAvailable = 0;
   let brokerTradeIds = new Set();
@@ -92,7 +93,7 @@
   });
   window.addEventListener("binodex:brokertradeopened", e => {
     const d=e.detail||{}, t=d.trade||{};
-    if(pendingTrade && d.reqId===pendingTrade.reqId){pendingTrade.id=t.id;pendingTrade.opened=true;}
+    if(pendingTrade && d.reqId===pendingTrade.reqId){pendingTrade.id=t.id;pendingTrade.opened=true;try{localStorage.setItem("binodex_pending_order",JSON.stringify(pendingTrade));}catch{}}
     if($("agentStatus"))$("agentStatus").textContent="Брокер подтвердил открытие DEMO-сделки "+safe(t.pair?.coinName||t.pair?.symbolCoin||"")+" · "+safe(t.tradeType||"")+" · "+money(Number(t.amount)||0)+". Ожидание TRADE_CLOSED.";
   });
   window.addEventListener("binodex:brokertradeclosed", e => {
@@ -107,7 +108,7 @@
     if(Number.isFinite(demoBalance))balance=demoBalance;
     trades.push({time:new Date(t.closingTime||Date.now()).toLocaleTimeString("ru-RU"),asset,side:t.tradeType,stake:Number.isFinite(amount)?amount:0,result,balance,entry:Number(t.openPrice),exit:Number(t.closingPrice),brokerId:t.id});
     if(trades.length>300)trades=trades.slice(-300);
-    if(pendingTrade && pendingTrade.id===t.id)pendingTrade=null;
+    if(pendingTrade && pendingTrade.id===t.id){pendingTrade=null;try{localStorage.removeItem("binodex_pending_order");}catch{}if($("brokerReconcile"))$("brokerReconcile").hidden=true;}
     renderStats();renderHistory();save();
     if($("agentStatus"))$("agentStatus").textContent="Сделка закрыта брокером. PnL "+(result>=0?"+":"")+money(result)+" · цена закрытия "+(Number.isFinite(Number(t.closingPrice))?priceFormat(Number(t.closingPrice)):"—")+".";
     const target=Number($("target").value)||20,stop=Number($("stop").value)||15;
@@ -120,6 +121,13 @@
     catch(error) { if($("agentStatus"))$("agentStatus").textContent="Не удалось подключить брокер: "+error.message; }
   });
   $("brokerDisconnect")?.addEventListener("click", () => window.BinodexBroker.disconnect());
+  if(pendingTrade && $("brokerReconcile"))$("brokerReconcile").hidden=false;
+  $("brokerReconcile")?.addEventListener("click", () => {
+    if(!confirm("Снимайте блокировку только после проверки истории и открытых сделок в DEMO-кабинете Binodex. Подтверждаете, что неопределённого активного ордера нет?"))return;
+    pendingTrade=null;try{localStorage.removeItem("binodex_pending_order");}catch{}
+    $("brokerReconcile").hidden=true;
+    if($("agentStatus"))$("agentStatus").textContent="Блокировка снята после ручной сверки. Автотрейдер можно запускать после проверки баланса.";
+  });
 
   function updateLiveStatus() {
     const list = currentFeed();
@@ -378,12 +386,16 @@
     const list=feeds.get(keyOf(best.symbol,best.otc))||[],latest=list[list.length-1];
     const reqId=crypto.randomUUID?crypto.randomUUID():"bd-"+Date.now()+"-"+Math.random().toString(16).slice(2);
     pendingTrade={reqId,id:null,key:keyOf(best.symbol,best.otc),asset:best.symbol+(best.otc?"-OTC":""),side:best.direction,entry:latest.price,stake};
+    try{localStorage.setItem("binodex_pending_order",JSON.stringify(pendingTrade));}catch{}
     if($("agentStatus"))$("agentStatus").textContent="Отправляю DEMO-ордер брокеру: "+best.symbol+" "+best.direction+" · "+money(stake)+".";
     try{
       const response=await window.BinodexBroker.openTrade({reqId,pair:best.symbol+(best.otc?"-OTC":""),side:best.direction,amount:stake,openPrice:latest.price,expiryMs:expiryMs()});
-      if(pendingTrade&&pendingTrade.reqId===reqId){pendingTrade.id=response.trade.id;pendingTrade.opened=true;}
+      if(pendingTrade&&pendingTrade.reqId===reqId){pendingTrade.id=response.trade.id;pendingTrade.opened=true;try{localStorage.setItem("binodex_pending_order",JSON.stringify(pendingTrade));}catch{}}
     }catch(error){
-      if(pendingTrade&&pendingTrade.reqId===reqId)pendingTrade=null;
+      if(pendingTrade&&pendingTrade.reqId===reqId){
+        if(error.uncertain){pendingTrade.uncertain=true;try{localStorage.setItem("binodex_pending_order",JSON.stringify(pendingTrade));}catch{}if($("brokerReconcile"))$("brokerReconcile").hidden=false;}
+        else{pendingTrade=null;try{localStorage.removeItem("binodex_pending_order");}catch{}}
+      }
       if($("agentStatus"))$("agentStatus").textContent="Брокер не подтвердил сделку: "+error.message+" Новая попытка не выполняется автоматически.";
       stopAgent("Ордер не подтверждён. Автотрейдер остановлен во избежание дублирования.");
     }
@@ -391,6 +403,7 @@
   function startAgent() {
     if(running)return;
     const ready=signals.some(s=>s.count>=35&&s.direction!=="WAIT"&&(feeds.get(keyOf(s.symbol,s.otc))||[]).length>0);
+    if(pendingTrade){$("agentStatus").textContent="Есть ордер с неизвестным или незавершённым статусом. Сначала сверьте историю DEMO-счёта брокера и снимите блокировку.";if($("brokerReconcile"))$("brokerReconcile").hidden=false;return;}
     if(!window.BinodexBroker?.isConnected()){$("agentStatus").textContent="Сначала подключите авторизованный торговый WebSocket Binodex.";return;}
     if(!ready){$("agentStatus").textContent="Нельзя запускать: подключите рыночный WS и накопите минимум 35 ценовых обновлений с подтверждённым сигналом.";return;}
     const target=Number($("target").value),stop=Number($("stop").value);
