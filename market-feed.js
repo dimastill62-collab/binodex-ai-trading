@@ -24,6 +24,9 @@
     $("feedDisconnect").disabled = !connected;
   }
 
+  setStatus("ready", "Модуль подключения загружен. Нажмите «Подключить WS».");
+  log("Модуль market-feed.js загружен (build 20261220-2).");
+
   function connect() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
     if (!("WebSocket" in window)) {
@@ -33,11 +36,15 @@
 
     // The static-site URL has no WebSocket server. Always connect to the dedicated Node.js gateway.
     const gatewayUrl = "wss://binodex-ai-trading-server.onrender.com/ws/market";
-    socket = new WebSocket(gatewayUrl);
+    log("Открываю соединение: " + gatewayUrl);
+    try { socket = new WebSocket(gatewayUrl); } catch (error) { setButtons(false); setStatus("error", "Ошибка создания WebSocket: " + error.message); log(error.stack || error.message); return; }
     setStatus("connecting", "Подключение к серверному шлюзу...");
     setButtons(true);
 
+    const connectStarted = Date.now();
+    const connectWatchdog = setTimeout(() => { if (socket && socket.readyState === WebSocket.CONNECTING) { setStatus("timeout", "Сервер не ответил за 12 секунд. Проверьте доступность Render."); log("Тайм-аут подключения к шлюзу."); setButtons(false); } }, 12000);
     socket.addEventListener("open", () => {
+      clearTimeout(connectWatchdog);
       const message = {
         type: "subscribe",
         symbol: $("feedSymbol").value,
@@ -72,6 +79,7 @@
     });
 
     socket.addEventListener("close", (event) => {
+      clearTimeout(connectWatchdog);
       setButtons(false);
       setStatus("disconnected", "Соединение закрыто (код " + event.code + ").");
       socket = null;
