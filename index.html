@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261220-signals2">
+  <link rel="stylesheet" href="styles.css?v=20261220-terminal1">
   <title>BinoDex Signals</title>
 </head>
 <body class="signals-page">
@@ -26,6 +26,25 @@
       <div class="signals-orbit"><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit-core">BD</div><b class="orbit-tag">SIGNAL ENGINE</b></div>
     </section>
 
+
+    <section class="terminal-panel panel" id="terminalPanel">
+      <div class="panel-head"><div><div class="eyebrow">BINODEX · SIGNAL TERMINAL</div><h2>Торговая сигнальная панель</h2></div><span class="tag" id="panelLiveState">ОЖИДАНИЕ ДАННЫХ</span></div>
+      <div class="terminal-controls">
+        <label>АКТИВ<select id="terminalAsset"><option value="USD/JPY|true">USD/JPY · OTC</option><option value="USD/CAD|true">USD/CAD · OTC</option><option value="EUR/USD|true">EUR/USD · OTC</option><option value="GBP/USD|true">GBP/USD · OTC</option><option value="EUR/JPY|true">EUR/JPY · OTC</option><option value="AUD/USD|true">AUD/USD · OTC</option><option value="GBP/JPY|true">GBP/JPY · OTC</option><option value="EUR/GBP|true">EUR/GBP · OTC</option><option value="USD/CHF|true">USD/CHF · OTC</option><option value="NZD/USD|true">NZD/USD · OTC</option><option value="USD/JPY|false">USD/JPY · Forex</option><option value="USD/CAD|false">USD/CAD · Forex</option><option value="EUR/USD|false">EUR/USD · Forex</option><option value="GBP/USD|false">GBP/USD · Forex</option><option value="EUR/JPY|false">EUR/JPY · Forex</option><option value="AUD/USD|false">AUD/USD · Forex</option><option value="GBP/JPY|false">GBP/JPY · Forex</option><option value="EUR/GBP|false">EUR/GBP · Forex</option><option value="USD/CHF|false">USD/CHF · Forex</option><option value="NZD/USD|false">NZD/USD · Forex</option></select></label>
+        <label>ЭКСПИРАЦИЯ<select id="terminalExpiry"><option value="5s">5 секунд</option><option value="10s">10 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="45s">45 секунд</option><option value="1m" selected>1 минута</option><option value="5m">5 минут</option></select></label>
+        <button class="primary-btn" id="getSignalBtn" type="button">Получить сигнал</button>
+      </div>
+      <div class="terminal-result" id="terminalResult"><span class="terminal-result-label">СИГНАЛ</span><strong class="terminal-wait">WAIT</strong><small>Выбери актив и дождись свежих котировок</small></div>
+      <div class="terminal-tabs" role="tablist" aria-label="Инструменты анализа">
+        <button type="button" class="terminal-tab active" data-tab="chart">График</button><button type="button" class="terminal-tab" data-tab="signal">Сигнал</button><button type="button" class="terminal-tab" data-tab="indicators">Индикаторы</button><button type="button" class="terminal-tab" data-tab="forecast">Прогноз</button><button type="button" class="terminal-tab" data-tab="calendar">Календарь</button>
+      </div>
+      <div class="terminal-tab-content active" data-pane="chart"><div class="terminal-chart-meta"><b id="terminalChartTitle">USD/JPY · OTC</b><span id="terminalChartPrice">Цена: —</span></div><canvas id="candleChart" width="900" height="320" aria-label="График цены"></canvas></div>
+      <div class="terminal-tab-content" data-pane="signal"><div id="terminalSignalDetails" class="terminal-details">Нажми «Получить сигнал» после накопления котировок.</div></div>
+      <div class="terminal-tab-content" data-pane="indicators"><div class="terminal-metrics" id="terminalIndicators"><div>EMA 9/21 <b>—</b></div><div>RSI 14 <b>—</b></div><div>Импульс <b>—</b></div><div>ATR <b>—</b></div></div></div>
+      <div class="terminal-tab-content" data-pane="forecast"><div class="terminal-details" id="terminalForecast">Прогноз будет доступен после накопления истории. Это техническая оценка, не гарантия результата.</div></div>
+      <div class="terminal-tab-content" data-pane="calendar"><div class="terminal-details" id="terminalCalendar">Загрузка экономического календаря…</div></div>
+      <p class="terminal-footnote">Сигнал рассчитывается по полученным рыночным тикам. Если поток не поддерживает выбранный актив, система покажет WAIT, а не выдуманную котировку. Сигналы не гарантируют прибыль.</p>
+    </section>
     <section class="signal-summary" aria-label="Сводка сигналов">
       <article><span>UP · ВВЕРХ</span><strong id="signalCountUp">0</strong><small>Свежие сигналы</small></article>
       <article><span>DOWN · ВНИЗ</span><strong id="signalCountDown">0</strong><small>Свежие сигналы</small></article>
