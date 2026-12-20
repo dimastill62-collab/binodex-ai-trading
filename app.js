@@ -9,31 +9,6 @@
     {symbol:"USD/CHF",type:"FOREX",otc:false},{symbol:"NZD/USD",type:"FOREX",otc:false},
     {symbol:"USD/JPY",type:"OTC",otc:true},{symbol:"USD/CAD",type:"OTC",otc:true},{symbol:"EUR/USD",type:"OTC",otc:true},{symbol:"GBP/USD",type:"OTC",otc:true},{symbol:"EUR/JPY",type:"OTC",otc:true},{symbol:"AUD/USD",type:"OTC",otc:true},{symbol:"GBP/JPY",type:"OTC",otc:true},{symbol:"EUR/GBP",type:"OTC",otc:true},{symbol:"USD/CHF",type:"OTC",otc:true},{symbol:"NZD/USD",type:"OTC",otc:true},
   ];
-  const AUDIT_KEY="binodex_forward_test_v1";
-  let audit=[];try{const saved=JSON.parse(localStorage.getItem(AUDIT_KEY)||"[]");if(Array.isArray(saved))audit=saved.slice(-100);}catch{}
-  const recordedDirection=new Map();
-  function saveAudit(){try{localStorage.setItem(AUDIT_KEY,JSON.stringify(audit.slice(-100)));}catch{}}
-  function renderAudit(){
-    const stats=$("auditStats"),list=$("auditList");if(!stats||!list)return;
-    const done=audit.filter(x=>x.status!=="PENDING"),wins=done.filter(x=>x.status==="WIN").length,losses=done.filter(x=>x.status==="LOSS").length;
-    stats.innerHTML='<div><small>ПРОВЕРЕНО</small><b>'+done.length+'</b></div><div><small>ТОЧНОСТЬ</small><b>'+(wins+losses?(wins/(wins+losses)*100).toFixed(1)+"%":"—")+'</b></div><div><small>W / L</small><b>'+wins+' / '+losses+'</b></div>';
-    list.innerHTML=audit.slice(-8).reverse().map(x=>'<div class="audit-row"><span>'+safe(x.symbol)+(x.otc?' OTC':' FOREX')+' · '+x.direction+'</span><b>'+(x.status==="PENDING"?"ОЖИДАНИЕ":x.status)+'</b></div>').join("")||"Первые результаты появятся после завершения экспирации.";
-  }
-  function recordSignal(s,tick){
-    const key=keyOf(s.symbol,s.otc);
-    if(!tick||!s.fresh||(s.direction!=="UP"&&s.direction!=="DOWN")){recordedDirection.delete(key);return;}
-    if(recordedDirection.get(key)===s.direction)return;
-    recordedDirection.set(key,s.direction);
-    audit.push({key,symbol:s.symbol,otc:s.otc,direction:s.direction,entry:tick.price,at:tick.time,expiry:intervalMs(),status:"PENDING"});
-    audit=audit.slice(-100);saveAudit();renderAudit();
-  }
-  function settleAudit(tick){
-    let changed=false;
-    for(const x of audit){if(x.status!=="PENDING"||x.key!==keyOf(tick.symbol,tick.otc)||tick.time<x.at+x.expiry)continue;
-      const delta=tick.price-x.entry;x.exit=tick.price;
-      x.status=Math.abs(delta)<Math.max(1e-10,Math.abs(x.entry)*1e-9)?"TIE":((x.direction==="UP"&&delta>0)||(x.direction==="DOWN"&&delta<0)?"WIN":"LOSS");changed=true;}
-    if(changed){saveAudit();renderAudit();}
-  }
   const feeds = new Map();
   let selected = {symbol:"USD/JPY",otc:true};
   let signals = [];
@@ -83,7 +58,6 @@
       feeds.set(k, list);
     }
     lastTickAt = Date.now();
-    settleAudit(tick);
     scan();
     processJournalTick(tick);
     if (k === currentKey()) {
@@ -249,8 +223,16 @@
     const pending = journal.filter(x => x.result === "PENDING").length;
     const accuracy = wins + losses >= 30 ? (wins / (wins + losses) * 100).toFixed(1) + "%" : "Мало данных";
     const recent = journal.slice(-12).reverse();
-    host.innerHTML = '<div class="terminal-metrics"><div>ТОЧНОСТЬ <b>'+accuracy+'</b></div><div>СДЕЛКИ-ТЕСТЫ <b>'+settled.length+'</b></div><div>ПОБЕДЫ / ПОТЕРИ <b>'+wins+' / '+losses+'</b></div><div>НИЧЬИ / ОЖИДАЮТ <b>'+ties+' / '+pending+'</b></div></div>' +
-      '<p class="terminal-details">Точность показывается только после 30 завершённых наблюдений. Это проверка сигналов по последующим котировкам, без учёта выплат, спреда и задержки исполнения; результат не равен доходности.</p>' +
+    const horizons=[5000,10000,15000,30000,45000,60000,300000];
+    const horizonStats=horizons.map(ms=>{
+      const rows=journal.filter(x=>x.duration===ms&&(x.result==="WIN"||x.result==="LOSS"));
+      const w=rows.filter(x=>x.result==="WIN").length,l=rows.length-w;
+      const pct=rows.length>=30?(w/rows.length*100).toFixed(1)+"%":"Недостаточно данных";
+      return '<div class="expiry-stat"><small>'+Math.round(ms/1000)+' СЕК.</small><b>'+pct+'</b><span>'+w+' / '+l+' · '+rows.length+'</span></div>';
+    }).join("");
+    host.innerHTML = '<div class="terminal-metrics"><div>ЗАВЕРШЕНО <b>'+settled.length+'</b></div><div>ОБЩАЯ ТОЧНОСТЬ <b>'+accuracy+'</b></div><div>ПОБЕДЫ / ПОТЕРИ <b>'+wins+' / '+losses+'</b></div><div>НИЧЬИ / ОЖИДАЮТ <b>'+ties+' / '+pending+'</b></div></div>' +
+      '<p class="terminal-details">Каждый подтверждённый сигнал одновременно проверяется на семи экспирациях. Точность по горизонту появляется после 30 завершённых наблюдений. Это тест по последующим котировкам, не доходность и не гарантия.</p>' +
+      '<div class="expiry-matrix">'+horizonStats+'</div>' +
       (recent.length ? recent.map(x => '<div class="market-row"><span class="asset">'+safe(x.symbol)+(x.otc?' · OTC':'')+'<small>'+x.direction+' · '+new Date(x.entryTime).toLocaleString()+' · '+Math.round(x.duration/1000)+' сек.</small></span><span class="price">'+priceFormat(x.entryPrice)+' → '+(x.exitPrice==null?'ожидание':priceFormat(x.exitPrice))+'</span><span class="signal '+(x.result==='WIN'?'up':x.result==='LOSS'?'down':'wait')+'">'+x.result+'</span></div>').join('') : '<div class="empty-state">Пока нет записей. Сигналы будут записываться автоматически после подтверждения.</div>');
   }
   function processJournalTick(tick) {
@@ -269,7 +251,7 @@
     const previous = journalLastDirection.get(key) || "WAIT";
     if (direction === "WAIT") journalLastDirection.set(key, "WAIT");
     else if (direction !== previous) {
-      journal.push({ key, symbol:tick.symbol, otc:tick.otc, direction, entryPrice:tick.price, entryTime:tick.time, duration:expiryDuration(), result:"PENDING", exitPrice:null, exitTime:null });
+      for (const duration of [5000,10000,15000,30000,45000,60000,300000]) journal.push({ key, symbol:tick.symbol, otc:tick.otc, direction, entryPrice:tick.price, entryTime:tick.time, duration, result:"PENDING", exitPrice:null, exitTime:null });
       journalLastDirection.set(key, direction);
       changed = true;
     }
@@ -288,7 +270,6 @@
       const result={...s,...a,price:last?.price || null,count:list.length,fresh};
       // Never leave an actionable UP/DOWN signal on screen after its quote stream goes stale.
       if(!fresh){result.direction="WAIT";result.voteStrength=0;result.reason="Ожидание свежих котировок";}
-      recordSignal(result,last);
       return result;
     });
     signals.sort((a,b)=>Number(b.fresh)-Number(a.fresh)||b.voteStrength-a.voteStrength);
