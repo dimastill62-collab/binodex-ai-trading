@@ -148,25 +148,48 @@
     const recentPressure=tickChanges.slice(-6).reduce((sum,v)=>sum+sign(v),0);
     const previousPressure=tickChanges.slice(0,6).reduce((sum,v)=>sum+sign(v),0);
     const activityAcceleration=recentPressure-previousPressure;
+    const fastEma=ema(p.slice(-70),5), slowEma=ema(p.slice(-100),13);
+    const sma20=mean;
+    const recentHigh=Math.max(...p.slice(-14)),recentLow=Math.min(...p.slice(-14));
+    const stochK=(last-recentLow)/((recentHigh-recentLow)||1e-12)*100;
+    const williamsR=-100*(recentHigh-last)/((recentHigh-recentLow)||1e-12);
+    const rangeNow=Math.max(...p.slice(-10))-Math.min(...p.slice(-10));
+    const rangeBefore=Math.max(...p.slice(-20,-10))-Math.min(...p.slice(-20,-10));
+    const tickVolNow=list.slice(-10).length, tickVolPrev=list.slice(-20,-10).length;
+    const upTicks=tickChanges.filter(v=>v>0).length, downTicks=tickChanges.filter(v=>v<0).length;
+    const tickRate=activityAcceleration;
+    const pivotHigh=Math.max(...p.slice(-31,-11)),pivotLow=Math.min(...p.slice(-31,-11));
+    const higherHigh=recentHigh>pivotHigh, lowerLow=recentLow<pivotLow;
     const indicators=[
       {name:"EMA 9/21",group:"Тренд",vote:sign(e9-e21)},
       {name:"EMA 21/50",group:"Тренд",vote:sign(e21-e50)},
       {name:"Цена / EMA 50",group:"Тренд",vote:sign(last-e50)},
+      {name:"EMA 5/13",group:"Тренд",vote:sign(fastEma-slowEma)},
+      {name:"Цена / SMA 20",group:"Тренд",vote:sign(last-sma20)},
       {name:"MACD histogram",group:"Импульс",vote:sign(macdHist)},
       {name:"RSI 14",group:"Импульс",vote:r>55?1:r<45?-1:0},
       {name:"ROC 10",group:"Импульс",vote:sign(roc10)},
+      {name:"Stochastic %K",group:"Импульс",vote:stochK>55&&stochK<85?1:stochK<45&&stochK>15?-1:0},
+      {name:"Williams %R",group:"Импульс",vote:williamsR> -45&&williamsR< -15?1:williamsR< -55&&williamsR> -85?-1:0},
       {name:"Bollinger %B",group:"Волатильность",vote:bb>0.6&&bb<1.1?1:bb<0.4&&bb> -0.1?-1:0},
       {name:"ATR expansion",group:"Волатильность",vote:volatilityRatio>1.15?sign(recentMove):0},
       {name:"Volatility-adjusted impulse",group:"Волатильность",vote:volatilityRatio>1.05?sign(roc10):0},
-      {name:"Tick direction flow",group:"Активность",vote:tickPressure>0.25?1:tickPressure< -0.25?-1:0},
-      {name:"Tick activity acceleration",group:"Активность",vote:activityAcceleration>=3?1:activityAcceleration<=-3?-1:0},
+      {name:"Range expansion",group:"Волатильность",vote:rangeNow>rangeBefore*1.15?sign(recentMove):0},
+      {name:"Keltner position proxy",group:"Волатильность",vote:last>mean+1.5*atr?1:last<mean-1.5*atr?-1:0},
+      {name:"Tick direction flow",group:"Объём и активность",vote:tickPressure>0.25?1:tickPressure< -0.25?-1:0},
+      {name:"Tick activity acceleration",group:"Объём и активность",vote:activityAcceleration>=3?1:activityAcceleration<=-3?-1:0},
+      {name:"Tick activity trend",group:"Объём и активность",vote:tickVolNow>tickVolPrev?sign(recentMove):tickVolNow<tickVolPrev?-sign(recentMove):0},
+      {name:"Up/down tick balance",group:"Объём и активность",vote:upTicks>downTicks+2?1:downTicks>upTicks+2?-1:0},
+      {name:"Tick rate momentum",group:"Объём и активность",vote:tickRate>=3?1:tickRate<=-3?-1:0},
       {name:"Donchian breakout",group:"Структура цены",vote:last>priorHi?1:last<priorLo?-1:0},
       {name:"Linear regression",group:"Структура цены",vote:sign(slope)},
       {name:"Directional efficiency",group:"Структура цены",vote:efficiency>0.15?1:efficiency< -0.15?-1:0},
-      {name:"Swing structure",group:"Структура цены",vote:recentMove>0&&recentMove>priorMove?1:recentMove<0&&recentMove<priorMove?-1:0}
+      {name:"Swing structure",group:"Структура цены",vote:recentMove>0&&recentMove>priorMove?1:recentMove<0&&recentMove<priorMove?-1:0},
+      {name:"Higher high / lower low",group:"Структура цены",vote:higherHigh&&!lowerLow?1:lowerLow&&!higherHigh?-1:0},
+      {name:"Pivot level break",group:"Структура цены",vote:last>pivotHigh?1:last<pivotLow?-1:0}
     ];
     const buy=indicators.filter(x=>x.vote===1).length,sell=indicators.filter(x=>x.vote===-1).length;
-    const groupNames=["Тренд","Импульс","Волатильность","Активность","Структура цены"];
+    const groupNames=["Тренд","Импульс","Волатильность","Объём и активность","Структура цены"];
     const groups=groupNames.map(name=>{
       const rows=indicators.filter(x=>x.group===name);
       const up=rows.filter(x=>x.vote===1).length,down=rows.filter(x=>x.vote===-1).length;
@@ -174,10 +197,10 @@
     });
     const upGroups=groups.filter(x=>x.direction==="UP").length;
     const downGroups=groups.filter(x=>x.direction==="DOWN").length;
-    let direction="WAIT",reason="15 индикаторов не дали достаточного согласия минимум в 3 группах";
-    if(buy>=11&&sell<=2&&upGroups>=3){direction="UP";reason="Не менее 11 из 15 голосов и 3 из 5 групп подтверждают рост";}
-    else if(sell>=11&&buy<=2&&downGroups>=3){direction="DOWN";reason="Не менее 11 из 15 голосов и 3 из 5 групп подтверждают снижение";}
-    const strength=direction==="WAIT"?0:Math.round(Math.max(buy,sell)/15*100);
+    let direction="WAIT",reason="26 индикаторов не дали достаточного согласия минимум в 4 группах";
+    if(buy>=18&&sell<=3&&upGroups>=4){direction="UP";reason="Не менее 18 из 26 голосов и 4 из 5 групп подтверждают рост";}
+    else if(sell>=18&&buy<=3&&downGroups>=4){direction="DOWN";reason="Не менее 18 из 26 голосов и 4 из 5 групп подтверждают снижение";}
+    const strength=direction==="WAIT"?0:Math.round(Math.max(buy,sell)/26*100);
     return {direction,buy,sell,votes:Math.max(buy,sell),voteStrength:strength,reason,rsi:r,atr,mean,sd,roc:roc10,e9,e21,prices:p,indicators,groups,upGroups,downGroups};
   }
   // Signal hysteresis: only publish a direction after 3 consecutive fresh
@@ -430,7 +453,7 @@
     if($("terminalChartTitle"))$("terminalChartTitle").textContent=selected.symbol+(selected.otc?' · OTC':' · FOREX');
     if($("terminalChartPrice"))$("terminalChartPrice").textContent='Цена: '+(last?priceFormat(last.price):'—');
     if($("terminalSignalDetails"))$("terminalSignalDetails").textContent=!a?'Нажми «Получить сигнал». Анализ будет выполнен по последним котировкам.':a.reason+' · BUY '+a.buy+' / SELL '+a.sell+' · Группы BUY '+(a.upGroups||0)+' / SELL '+(a.downGroups||0)+' · Наблюдений: '+requestedSignal.tickCount;
-    if($("terminalIndicators"))$("terminalIndicators").innerHTML=!a?'<div class="indicator-summary">15 ИНДИКАТОРОВ · ОЖИДАНИЕ ЗАПРОСА</div>':'<div class="indicator-summary">15 ИНДИКАТОРОВ · BUY '+a.buy+' / SELL '+a.sell+' / NEUTRAL '+(15-a.buy-a.sell)+'</div>'+((a.groups||[]).map(g=>'<div class="indicator-summary">'+safe(g.name)+' · BUY '+g.buy+' / SELL '+g.sell+' · '+g.direction+'</div>').join(''))+((a.indicators||[]).map(x=>'<div class="indicator-row"><span>'+safe(x.name)+'</span><b class="'+(x.vote===1?'up':x.vote===-1?'down':'wait')+'">'+(x.vote===1?'BUY':x.vote===-1?'SELL':'NEUTRAL')+'</b></div>').join(''));
+    if($("terminalIndicators"))$("terminalIndicators").innerHTML=!a?'<div class="indicator-summary">26 ИНДИКАТОРОВ · ОЖИДАНИЕ ЗАПРОСА</div>':'<div class="indicator-summary">26 ИНДИКАТОРОВ · BUY '+a.buy+' / SELL '+a.sell+' / NEUTRAL '+(26-a.buy-a.sell)+'</div>'+((a.groups||[]).map(g=>'<div class="indicator-summary">'+safe(g.name)+' · BUY '+g.buy+' / SELL '+g.sell+' · '+g.direction+'</div>').join(''))+((a.indicators||[]).map(x=>'<div class="indicator-row"><span>'+safe(x.name)+'</span><b class="'+(x.vote===1?'up':x.vote===-1?'down':'wait')+'">'+(x.vote===1?'BUY':x.vote===-1?'SELL':'NEUTRAL')+'</b></div>').join(''));
     if($("terminalForecast"))$("terminalForecast").textContent=!a?'Прогноз появится после нажатия «Получить сигнал».':a.direction==='WAIT'?'Нет подтверждённого направления. Прогноз не строится до появления достаточной истории.':'Технический уклон: '+(a.direction==='UP'?'вверх':'вниз')+'. '+a.reason+'. Оценка не является гарантией движения цены.';
   }
   $("terminalAsset")?.addEventListener("change",e=>{const [symbol,otc]=e.target.value.split("|");selectInstrument(symbol,otc==="true");updateTerminal();});
