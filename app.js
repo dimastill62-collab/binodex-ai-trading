@@ -59,6 +59,7 @@
     }
     lastTickAt = Date.now();
     scan();
+    processJournalTick(tick);
     if (k === currentKey()) {
       updateLiveStatus();
       renderChart();updateTerminal();
@@ -194,6 +195,62 @@
       pendingDirection: state.candidate
     };
   }
+
+  // Forward-test journal: entries are recorded at the first confirmed signal
+  // and settled only on a later live tick at/after the chosen expiry.
+  const JOURNAL_KEY = "binodex_signal_forward_journal_v1";
+  let journal = [];
+  const journalLastDirection = new Map();
+  try {
+    const saved = JSON.parse(localStorage.getItem(JOURNAL_KEY) || "[]");
+    if (Array.isArray(saved)) journal = saved.filter(x => x && typeof x === "object").slice(-200);
+  } catch { journal = []; }
+  function saveJournal() {
+    try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal.slice(-200))); } catch {}
+  }
+  function expiryDuration() {
+    const v = $("terminalExpiry")?.value || "1m";
+    return ({ "5s":5000,"10s":10000,"15s":15000,"30s":30000,"45s":45000,"1m":60000,"5m":300000 })[v] || 60000;
+  }
+  function renderJournal() {
+    const host = $("journalContent");
+    if (!host) return;
+    const settled = journal.filter(x => x.result === "WIN" || x.result === "LOSS");
+    const wins = settled.filter(x => x.result === "WIN").length;
+    const losses = settled.filter(x => x.result === "LOSS").length;
+    const ties = journal.filter(x => x.result === "TIE").length;
+    const pending = journal.filter(x => x.result === "PENDING").length;
+    const accuracy = wins + losses ? (wins / (wins + losses) * 100).toFixed(1) + "%" : "—";
+    const recent = journal.slice(-12).reverse();
+    host.innerHTML = '<div class="terminal-metrics"><div>ТОЧНОСТЬ <b>'+accuracy+'</b></div><div>СДЕЛКИ-ТЕСТЫ <b>'+settled.length+'</b></div><div>ПОБЕДЫ / ПОТЕРИ <b>'+wins+' / '+losses+'</b></div><div>ОЖИДАЮТ <b>'+pending+'</b></div></div>' +
+      '<p class="terminal-details">Ничего не отправляется брокеру. Это проверка сигналов на последующих котировках, без учёта выплат, спреда и задержки исполнения. Нужна большая выборка.</p>' +
+      (recent.length ? recent.map(x => '<div class="market-row"><span class="asset">'+safe(x.symbol)+(x.otc?' · OTC':'')+'<small>'+x.direction+' · '+new Date(x.entryTime).toLocaleString()+' · '+Math.round(x.duration/1000)+' сек.</small></span><span class="price">'+priceFormat(x.entryPrice)+' → '+(x.exitPrice==null?'ожидание':priceFormat(x.exitPrice))+'</span><span class="signal '+(x.result==='WIN'?'up':x.result==='LOSS'?'down':'wait')+'">'+x.result+'</span></div>').join('') : '<div class="empty-state">Пока нет записей. Сигналы будут записываться автоматически после подтверждения.</div>');
+  }
+  function processJournalTick(tick) {
+    const key = keyOf(tick.symbol, tick.otc);
+    let changed = false;
+    for (const item of journal) {
+      if (item.key !== key || item.result !== "PENDING" || tick.time < item.entryTime + item.duration) continue;
+      item.exitPrice = tick.price;
+      item.exitTime = tick.time;
+      const delta = tick.price - item.entryPrice;
+      item.result = Math.abs(delta) < 1e-12 ? "TIE" : ((item.direction === "UP" && delta > 0) || (item.direction === "DOWN" && delta < 0) ? "WIN" : "LOSS");
+      changed = true;
+    }
+    const state = stableSignals.get(key);
+    const direction = state?.direction || "WAIT";
+    const previous = journalLastDirection.get(key) || "WAIT";
+    if (direction === "WAIT") journalLastDirection.set(key, "WAIT");
+    else if (direction !== previous) {
+      journal.push({ key, symbol:tick.symbol, otc:tick.otc, direction, entryPrice:tick.price, entryTime:tick.time, duration:expiryDuration(), result:"PENDING", exitPrice:null, exitTime:null });
+      journalLastDirection.set(key, direction);
+      changed = true;
+    }
+    if (journal.length > 200) journal = journal.slice(-200);
+    if (changed) saveJournal();
+    renderJournal();
+  }
+
   function scan() {
     const market=$("market")?.value || "all";
     signals=symbols.filter(s=>market==="all"||(market==="forex"&&!s.otc)||(market==="otc"&&s.otc)).map(s=>{
@@ -208,6 +265,7 @@
     });
     signals.sort((a,b)=>Number(b.fresh)-Number(a.fresh)||b.voteStrength-a.voteStrength);
     renderMarkets();
+    renderJournal();
   }
   function forexMarketClosed(date = new Date()) {
     const day = date.getUTCDay();
@@ -327,7 +385,7 @@
   $("terminalAsset")?.addEventListener("change",e=>{const [symbol,otc]=e.target.value.split("|");selectInstrument(symbol,otc==="true");updateTerminal();});
   $("terminalExpiry")?.addEventListener("change",e=>{if($("feedInterval")){$("feedInterval").value=e.target.value;$("feedInterval").dispatchEvent(new Event("change"));}updateTerminal();});
   $("getSignalBtn")?.addEventListener("click",()=>{updateTerminal();$("terminalResult")?.classList.add("terminal-flash");setTimeout(()=>$("terminalResult")?.classList.remove("terminal-flash"),450);});
-  document.querySelectorAll(".terminal-tab").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll(".terminal-tab").forEach(x=>x.classList.toggle("active",x===btn));document.querySelectorAll(".terminal-tab-content").forEach(x=>x.classList.toggle("active",x.dataset.pane===btn.dataset.tab));if(btn.dataset.tab==="chart")renderChart();if(btn.dataset.tab==="calendar")loadTerminalCalendar();}));
+  document.querySelectorAll(".terminal-tab").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll(".terminal-tab").forEach(x=>x.classList.toggle("active",x===btn));document.querySelectorAll(".terminal-tab-content").forEach(x=>x.classList.toggle("active",x.dataset.pane===btn.dataset.tab));if(btn.dataset.tab==="chart")renderChart();if(btn.dataset.tab==="calendar")loadTerminalCalendar();if(btn.dataset.tab==="journal")renderJournal();}));
   async function loadTerminalCalendar(){const el=$("terminalCalendar");if(!el||el.dataset.loaded)return;el.textContent="Загружаю календарь…";try{const r=await fetch("https://binodex-ai-trading-server.onrender.com/api/calendar");const d=await r.json();el.dataset.loaded="1";el.innerHTML=(d.events||[]).slice(0,8).map(x=>'<div class="terminal-event"><b>'+safe(x.title)+'</b><small>'+safe(x.currency)+' · '+safe(x.impact)+' · '+safe(x.date||"")+'</small></div>').join("")||"Нет доступных событий календаря.";}catch{el.textContent="Экономический календарь временно недоступен.";}}
   scan();updateLiveStatus();updateTerminal();
   // Re-evaluate freshness even when the upstream feed silently stalls.
