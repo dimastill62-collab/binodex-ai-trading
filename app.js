@@ -94,7 +94,8 @@ function showView(name){
  if(name==="sentiment")renderSentiment();
  history.replaceState(null,"","#"+name);
 }
-document.querySelectorAll("#mainNav [data-view]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();showView(a.dataset.view)}));\nconst brandLink=document.querySelector(".brand");if(brandLink)brandLink.addEventListener("click",e=>{e.preventDefault();showView("home")});
+document.querySelectorAll("#mainNav [data-view]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();showView(a.dataset.view)}));
+const brandLink=document.querySelector(".brand");if(brandLink)brandLink.addEventListener("click",e=>{e.preventDefault();showView("home")});
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
 $("chartRefreshBtn").addEventListener("click",()=>{scan();renderChart()});
 $("market").addEventListener("change",()=>{selectedAsset=null;scan()});
