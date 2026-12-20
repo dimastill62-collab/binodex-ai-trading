@@ -48,8 +48,9 @@ function broadcast(payload) {
 
 function desiredSubscriptions() {
   const unique = new Map();
-  for (const sub of subscriptions.values()) {
-    unique.set([sub.symbol, sub.interval, sub.otc].join("|"), sub);
+  for (const entry of subscriptions.values()) {
+    const list = Array.isArray(entry) ? entry : [entry];
+    for (const sub of list) unique.set([sub.symbol, sub.interval, sub.otc].join("|"), sub);
   }
   return [...unique.values()];
 }
@@ -224,11 +225,26 @@ wss.on("connection", (client, request) => {
         sendJson(client, { type: "error", code: "INVALID_SUBSCRIPTION", message: "Unsupported symbol or interval." });
         return;
       }
-      subscriptions.set(client, sub);
+      subscriptions.set(client, [sub]);
       console.log("[WS] subscription requested", sub);
       if (!upstream || upstream.readyState === WebSocket.CLOSED) connectUpstream();
       else if (upstreamState === "connected") sendUpstreamSubscription(sub);
       sendJson(client, { type: "subscription", ...sub, accepted: true });
+      return;
+    }
+
+    if (message.type === "subscribe_many") {
+      const requested = Array.isArray(message.subscriptions) ? message.subscriptions.slice(0, 20) : [];
+      const list = requested.map(validSubscription).filter(Boolean);
+      if (!list.length) {
+        sendJson(client, { type: "error", code: "INVALID_SUBSCRIPTION", message: "No valid market subscriptions supplied." });
+        return;
+      }
+      subscriptions.set(client, list);
+      console.log("[WS] multi-subscription requested", list);
+      if (!upstream || upstream.readyState === WebSocket.CLOSED) connectUpstream();
+      else if (upstreamState === "connected") list.forEach(sendUpstreamSubscription);
+      sendJson(client, { type: "subscription", accepted: true, count: list.length });
       return;
     }
 
