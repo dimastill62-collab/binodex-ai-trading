@@ -77,7 +77,7 @@
   window.addEventListener("binodex:brokerstatus", e => {
     const d=e.detail||{}, el=$("brokerState");
     if(el)el.textContent=String(d.state||"unknown").toUpperCase();
-    if($("brokerConnect"))$("brokerConnect").disabled=d.state==="connected"||d.state==="connecting";
+    if($("brokerConnect"))$("brokerConnect").disabled=d.state==="connected"||d.state==="connecting"||d.state==="authenticating";
     if($("brokerDisconnect"))$("brokerDisconnect").disabled=d.state!=="connected";
     if(d.state!=="connected" && running) stopAgent("Торговый канал потерян. Автотрейдер остановлен; новые ордера не отправляются.");
     if($("agentStatus") && d.message)$("agentStatus").textContent=d.message;
