@@ -345,12 +345,13 @@
     }
     const list=feeds.get(keyOf(best.symbol,best.otc))||[],latest=list[list.length-1];
     pendingTrade={key:keyOf(best.symbol,best.otc),asset:best.symbol+(best.otc?" OTC":" FOREX"),side:best.direction,entry:latest.price,stake,expires:Date.now()+expiryMs()};
-    if($("agentStatus"))$("agentStatus").textContent="Демо-сделка открыта по WS "+priceFormat(latest.price)+" · "+a.direction+". Ожидание экспирации.";
+    if($("agentStatus"))$("agentStatus").textContent="Демо-сделка открыта по WS "+priceFormat(latest.price)+" · "+best.direction+". Ожидание экспирации.";
     setTimeout(()=>{if(pendingTrade&&pendingTrade.expires<=Date.now()){settleTrade();}},expiryMs()+100);
   }
   function startAgent() {
     if(running)return;
-    if(currentFeed().length<35){$("agentStatus").textContent="Нельзя запускать: сначала подключите WS и накопите минимум 35 ценовых обновлений.";return;}
+    const ready=signals.some(s=>s.count>=35&&s.direction!=="WAIT"&&(feeds.get(keyOf(s.symbol,s.otc))||[]).length>0);
+    if(!ready){$("agentStatus").textContent="Нельзя запускать: подключите WS и накопите минимум 35 ценовых обновлений с подтверждённым сигналом.";return;}
     const target=Number($("target").value),stop=Number($("stop").value);
     if(!Number.isFinite(target)||target<=0||!Number.isFinite(stop)||stop<=0){$("agentStatus").textContent="Проверьте лимиты прибыли и убытка.";return;}
     running=true;$("startBtn").disabled=true;$("stopBtn").disabled=false;
