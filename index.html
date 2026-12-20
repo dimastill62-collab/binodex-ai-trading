@@ -2,10 +2,11 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#edf3f8">
   <meta name="description" content="BinoDex Signals — технические сигналы UP, DOWN и WAIT на основе живых рыночных котировок.">
   <link rel="manifest" href="manifest.webmanifest">
+  <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,11 +18,11 @@
   <main class="signals-shell">
     <header class="signals-header">
       <a class="signals-brand" href="./"><span class="signals-mark">B</span><span><b>BINO<span>DEX</span></b><small>MARKET SIGNALS</small></span></a>
-      <div class="signals-header-right"><span class="connection"><i></i><span id="connectionText">WS DATA · READ ONLY</span></span><span class="readonly-label">READ ONLY · NO TRADING</span></div>
+      <div class="signals-header-right"><span class="connection"><i></i><span id="connectionText">WS DATA · READ ONLY</span></span><span class="readonly-label">READ ONLY · NO TRADING</span><span class="tg-user-chip" id="telegramUserChip" hidden>TELEGRAM</span></div>
     </header>
 
     <section class="signals-intro">
-      <div><div class="eyebrow">LIVE MARKET INTELLIGENCE</div><h1>Рыночные сигналы</h1><p>Анализ котировок Binodex в реальном времени. Только сигналы и рыночные данные — без подключения торгового аккаунта и без исполнения сделок.</p></div>
+      <div><div class="eyebrow">LIVE MARKET INTELLIGENCE</div><h1>Рыночные сигналы</h1><p>Анализ котировок Binodex в реальном времени. Только сигналы и рыночные данные — без подключения торгового аккаунта и без исполнения сделок.</p><div class="telegram-launch-note" id="telegramLaunchNote" hidden>Работает внутри Telegram · безопасная авторизация · адаптировано для телефона</div></div>
       <div class="signals-orbit"><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit-core">BD</div><b class="orbit-tag">SIGNAL ENGINE</b></div>
     </section>
 
@@ -56,5 +57,6 @@
   </main>
   <script src="app.js?v=20261220-signals1"></script>
   <script src="market-feed.js?v=20261220-signals1"></script>
+  <script src="telegram-miniapp.js?v=20261220-telegram1"></script>
 </body>
 </html>
