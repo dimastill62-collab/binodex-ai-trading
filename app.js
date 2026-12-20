@@ -7,8 +7,7 @@
     {symbol:"EUR/JPY",type:"FOREX",otc:false},{symbol:"AUD/USD",type:"FOREX",otc:false},
     {symbol:"GBP/JPY",type:"FOREX",otc:false},{symbol:"EUR/GBP",type:"FOREX",otc:false},
     {symbol:"USD/CHF",type:"FOREX",otc:false},{symbol:"NZD/USD",type:"FOREX",otc:false},
-    {symbol:"USD/JPY",type:"OTC",otc:true},{symbol:"USD/CAD",type:"OTC",otc:true},
-    {symbol:"EUR/USD",type:"OTC",otc:true},{symbol:"GBP/USD",type:"OTC",otc:true}
+    {symbol:"USD/JPY",type:"OTC",otc:true},{symbol:"USD/CAD",type:"OTC",otc:true},{symbol:"EUR/USD",type:"OTC",otc:true},{symbol:"GBP/USD",type:"OTC",otc:true},{symbol:"EUR/JPY",type:"OTC",otc:true},{symbol:"AUD/USD",type:"OTC",otc:true},{symbol:"GBP/JPY",type:"OTC",otc:true},{symbol:"EUR/GBP",type:"OTC",otc:true},{symbol:"USD/CHF",type:"OTC",otc:true},{symbol:"NZD/USD",type:"OTC",otc:true},
   ];
   const feeds = new Map();
   let selected = {symbol:"USD/JPY",otc:true};
@@ -62,7 +61,7 @@
     scan();
     if (k === currentKey()) {
       updateLiveStatus();
-      renderChart();
+      renderChart();updateTerminal();
     }
   }
   window.addEventListener("binodex:tick", e => {
@@ -269,13 +268,31 @@
   });
   $("market")?.addEventListener("change",scan);
   $("marketSearch")?.addEventListener("input",renderMarkets);
+  $("marketList")?.addEventListener("click",()=>{const v=$("terminalAsset");if(v)v.value=selected.symbol+"|"+String(selected.otc);updateTerminal();});
   $("timeframe")?.addEventListener("change",()=>{if($("feedInterval")){$("feedInterval").value=$("timeframe").value;$("feedInterval").dispatchEvent(new Event("change"));}renderChart();scan();});
   $("chartRefreshBtn")?.addEventListener("click",renderChart);
   $("scanBtn")?.addEventListener("click",scan);
   $("feedSymbol")?.addEventListener("change",()=>{selected.symbol=$("feedSymbol").value;selected.otc=!!$("feedOtc").checked;scan();renderChart();});
   $("feedOtc")?.addEventListener("change",()=>{selected.symbol=$("feedSymbol").value;selected.otc=$("feedOtc").checked;scan();renderChart();});
-  scan();updateLiveStatus();
+
+  function updateTerminal() {
+    const a=analyze(currentFeed()), list=currentFeed(), last=list[list.length-1];
+    const result=$("terminalResult");
+    if(result){const d=a.direction,cls=d==="UP"?"up":d==="DOWN"?"down":"wait";result.innerHTML='<span class="terminal-result-label">СИГНАЛ · '+safe(selected.symbol)+(selected.otc?' OTC':' FOREX')+'</span><strong class="terminal-'+cls+'">'+(d==="UP"?"▲ BUY":d==="DOWN"?"▼ SELL":"WAIT")+'</strong><small>'+(last?'Цена '+priceFormat(last.price)+' · '+list.length+' тиков':'Нет свежих котировок')+' · '+(d==="WAIT"?'Недостаточно подтверждений':'Сила '+a.voteStrength+'/100')+'</small>';}
+    if($("panelLiveState"))$("panelLiveState").textContent=last&&Date.now()-last.time<Math.max(15000,intervalMs()*2)?"LIVE DATA":"ОЖИДАНИЕ ДАННЫХ";
+    if($("terminalChartTitle"))$("terminalChartTitle").textContent=selected.symbol+(selected.otc?' · OTC':' · FOREX');
+    if($("terminalChartPrice"))$("terminalChartPrice").textContent='Цена: '+(last?priceFormat(last.price):'—');
+    if($("terminalSignalDetails"))$("terminalSignalDetails").textContent=a.reason+' · Подтверждения: '+a.buy+' вверх / '+a.sell+' вниз · Наблюдений: '+list.length;
+    if($("terminalIndicators"))$("terminalIndicators").innerHTML='<div>EMA 9 / 21 <b>'+(a.e9&&a.e21?a.e9.toFixed(5)+' / '+a.e21.toFixed(5):'—')+'</b></div><div>RSI 14 <b>'+(a.rsi==null?'—':a.rsi.toFixed(1))+'</b></div><div>Импульс <b>'+(a.roc==null?'—':a.roc.toFixed(3)+' bp')+'</b></div><div>ATR <b>'+(a.atr==null?'—':a.atr.toFixed(5))+'</b></div>';
+    if($("terminalForecast"))$("terminalForecast").textContent=a.direction==='WAIT'?'Нет подтверждённого направления. Прогноз не строится до появления достаточной истории.':'Технический уклон: '+(a.direction==='UP'?'вверх':'вниз')+'. '+a.reason+'. Оценка не является гарантией движения цены.';
+  }
+  $("terminalAsset")?.addEventListener("change",e=>{const [symbol,otc]=e.target.value.split("|");selectInstrument(symbol,otc==="true");updateTerminal();});
+  $("terminalExpiry")?.addEventListener("change",e=>{if($("feedInterval")){$("feedInterval").value=e.target.value;$("feedInterval").dispatchEvent(new Event("change"));}updateTerminal();});
+  $("getSignalBtn")?.addEventListener("click",()=>{updateTerminal();$("terminalResult")?.classList.add("terminal-flash");setTimeout(()=>$("terminalResult")?.classList.remove("terminal-flash"),450);});
+  document.querySelectorAll(".terminal-tab").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll(".terminal-tab").forEach(x=>x.classList.toggle("active",x===btn));document.querySelectorAll(".terminal-tab-content").forEach(x=>x.classList.toggle("active",x.dataset.pane===btn.dataset.tab));if(btn.dataset.tab==="chart")renderChart();if(btn.dataset.tab==="calendar")loadTerminalCalendar();}));
+  async function loadTerminalCalendar(){const el=$("terminalCalendar");if(!el||el.dataset.loaded)return;el.textContent="Загружаю календарь…";try{const r=await fetch("https://binodex-ai-trading-server.onrender.com/api/calendar");const d=await r.json();el.dataset.loaded="1";el.innerHTML=(d.events||[]).slice(0,8).map(x=>'<div class="terminal-event"><b>'+safe(x.title)+'</b><small>'+safe(x.currency)+' · '+safe(x.impact)+' · '+safe(x.date||"")+'</small></div>').join("")||"Нет доступных событий календаря.";}catch{el.textContent="Экономический календарь временно недоступен.";}}
+  scan();updateLiveStatus();updateTerminal();
   // Re-evaluate freshness even when the upstream feed silently stalls.
-  setInterval(()=>{scan();updateLiveStatus();},5000);
+  setInterval(()=>{scan();updateLiveStatus();updateTerminal();},5000);
   window.addEventListener("resize",renderChart);
 })();
