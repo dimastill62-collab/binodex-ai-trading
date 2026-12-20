@@ -165,16 +165,26 @@
     const last = list && list[list.length - 1];
     let state = stableSignals.get(key);
     if (!state) state = { lastTick: "", candidate: "WAIT", streak: 0, direction: "WAIT", reason: "Ожидание подтверждения направления" };
-    const tickId = last ? String(last.time) : ""; // one confirmation per distinct upstream timestamp
+
+    // Count each upstream timestamp once. Any disagreement immediately withdraws
+    // the displayed direction to WAIT; BUY/SELL returns only after 3 fresh,
+    // distinct timestamps agree on the same direction.
+    const tickId = last ? String(last.time) : "";
     if (tickId && tickId !== state.lastTick) {
       state.lastTick = tickId;
       if (raw.direction === state.candidate) state.streak += 1;
       else { state.candidate = raw.direction; state.streak = 1; }
-      if (state.streak >= 3 && state.direction !== state.candidate) {
+      if (state.streak >= 3) {
         state.direction = state.candidate;
         state.reason = raw.reason;
+      } else if (state.direction !== raw.direction) {
+        state.direction = "WAIT";
+        state.reason = raw.direction === "WAIT"
+          ? raw.reason
+          : "Проверка нового направления: нужно 3 последовательных подтверждения";
       }
     }
+
     const fresh = !!last && Date.now() - last.time <= Math.max(15000, intervalMs() * 2);
     if (!fresh) {
       state.direction = "WAIT";
@@ -183,14 +193,14 @@
       state.reason = "Ожидание свежих котировок";
     }
     stableSignals.set(key, state);
-    const confirmed = state.direction === raw.direction;
+    const confirmed = state.direction !== "WAIT" && state.direction === raw.direction;
     return {
       ...raw,
       direction: state.direction,
-      voteStrength: state.direction === "WAIT" ? 0 : (confirmed ? raw.voteStrength : 75),
+      voteStrength: confirmed ? raw.voteStrength : 0,
       reason: state.direction === "WAIT"
-        ? (state.reason || "Нужно 3 последовательных подтверждения")
-        : (confirmed ? raw.reason : "Сигнал удерживается: проверка смены направления"),
+        ? state.reason
+        : raw.reason,
       confirmationCount: state.streak,
       pendingDirection: state.candidate
     };
