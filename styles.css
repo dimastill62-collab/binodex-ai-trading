@@ -235,3 +235,32 @@ footer{color:#8492a0}.chart-panel canvas{background:#fbfcfd;border:1px solid #e8
 .empty-state{color:#40566a}
 @media(max-width:760px){.signals-shell{width:min(100% - 24px,1240px);padding-top:14px}.signals-intro{padding:22px 18px}.signals-orbit{transform:scale(.8);margin-right:-12px}.signals-header{align-items:flex-start}.signals-header-right{justify-content:flex-end}.signals-scanner-head{display:block}.scanner-actions{margin-top:14px}.signal-rule{width:100%;margin-left:0}.signals-scanner .market-list{grid-template-columns:1fr}}
 @media(max-width:520px){.signals-intro{align-items:flex-start}.signals-orbit{display:none}.signal-summary{gap:7px}.signal-summary article{padding:12px 10px}.signal-summary article strong{font-size:21px}.signal-summary article span{font-size:8px}.signals-feed,.signals-scanner{padding:15px}.signals-feed .feed-controls{display:grid;grid-template-columns:1fr 1fr}.signals-feed .feed-controls button{width:100%;min-width:0}.signals-header-right{gap:6px}.readonly-label{font-size:8px}.connection{font-size:8px}.signals-footer{flex-direction:column}}
+
+
+/* Telegram Mini App shell */
+html.telegram-miniapp{min-height:100%;background:#f2f5f8}
+html.telegram-miniapp body{min-height:var(--tg-viewport-stable-height,100dvh);padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+html.telegram-miniapp .signals-shell{width:min(100% - 20px,1240px);padding-top:12px}
+html.telegram-miniapp .signals-header{padding-top:4px}
+html.telegram-miniapp .signals-intro{margin-top:14px}
+html.telegram-miniapp .tg-user-chip{display:inline-flex;align-items:center;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 10px;border-radius:8px;background:#e7f0f7;color:#416b91;font:9px 'DM Mono';letter-spacing:.5px}
+html.telegram-miniapp .telegram-launch-note{display:inline-flex;margin-top:12px;padding:8px 10px;border:1px solid #d6e4ee;border-radius:8px;background:#f5f9fc;color:#527da5;font:9px 'DM Mono';letter-spacing:.2px}
+html.telegram-miniapp .signals-header-right{gap:7px}
+html.telegram-miniapp .readonly-label{font-size:8px}
+@media(max-width:520px){
+  html.telegram-miniapp .signals-shell{width:calc(100% - 16px);padding-top:8px}
+  html.telegram-miniapp .signals-header{gap:8px;padding-bottom:13px}
+  html.telegram-miniapp .signals-brand{gap:8px}
+  html.telegram-miniapp .signals-mark{width:35px;height:35px;border-radius:10px;font-size:19px}
+  html.telegram-miniapp .signals-brand b{font-size:13px}
+  html.telegram-miniapp .signals-brand small{font-size:7px}
+  html.telegram-miniapp .signals-header-right{max-width:58%;gap:5px}
+  html.telegram-miniapp .connection{padding:7px 8px;font-size:7px}
+  html.telegram-miniapp .readonly-label{padding:7px 8px;font-size:7px}
+  html.telegram-miniapp .tg-user-chip{max-width:100%;font-size:8px}
+  html.telegram-miniapp .signals-intro{padding:17px 14px;margin:12px 0}
+  html.telegram-miniapp .signals-intro h1{font-size:25px}
+  html.telegram-miniapp .signals-intro p{font-size:11px}
+  html.telegram-miniapp .signal-summary article{padding:10px 8px}
+  html.telegram-miniapp .signals-feed,html.telegram-miniapp .signals-scanner{padding:13px}
+}
