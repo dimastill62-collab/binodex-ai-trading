@@ -109,10 +109,11 @@
       socket.addEventListener("error", () => {
         const message = "Браузер не смог открыть торговый WebSocket. Возможны ограничения Origin или отсутствие сессии.";
         setState("error", message);
-        if (!settled) { settled = true; clearTimeout(timeout); reject(new Error(message)); }
+        if (authReject) authReject(new Error(message));
+        clearTimeout(authTimer);
       });
       socket.addEventListener("close", event => {
-        clearTimeout(timeout);
+        clearTimeout(authTimer);
         socket = null;
         const closeMessage = "Торговое соединение закрыто (код " + event.code + (event.reason ? ", " + event.reason : "") + ").";
         setState("disconnected", closeMessage);
