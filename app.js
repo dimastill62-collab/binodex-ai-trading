@@ -624,6 +624,14 @@
     const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
     const requestedAt=Date.now();
     requestedSignal={key:currentKey(),analysis:fresh?analysis:{...analysis,direction:"WAIT",voteStrength:0,reason:"Нет свежих котировок — запроси сигнал после восстановления потока"},price:fresh?last.price:null,tickCount:list.length,requestedAt,expiresAt:requestedAt+expiryDuration()};
+    window.dispatchEvent(new CustomEvent("binodex:signal", { detail: {
+      symbol: selected.symbol, otc: selected.otc,
+      direction: requestedSignal.analysis.direction,
+      strength: Number(requestedSignal.analysis.voteStrength || 0),
+      price: requestedSignal.price,
+      requestedAt, expiresAt: requestedSignal.expiresAt,
+      reason: requestedSignal.analysis.reason || ""
+    }}));
     updateTerminal();
     $("terminalResult")?.classList.add("terminal-flash");
     setTimeout(()=>$("terminalResult")?.classList.remove("terminal-flash"),450);
