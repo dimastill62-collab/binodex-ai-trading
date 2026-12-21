@@ -603,8 +603,9 @@
   });
   document.querySelectorAll(".terminal-tab").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll(".terminal-tab").forEach(x=>x.classList.toggle("active",x===btn));document.querySelectorAll(".terminal-tab-content").forEach(x=>x.classList.toggle("active",x.dataset.pane===btn.dataset.tab));if(btn.dataset.tab==="chart")renderChart();if(btn.dataset.tab==="calendar")loadTerminalCalendar();if(btn.dataset.tab==="journal")renderJournal();}));
   async function loadTerminalCalendar(){const el=$("terminalCalendar");if(!el||el.dataset.loaded)return;el.textContent="Загружаю календарь…";try{const r=await fetch("https://binodex-ai-trading-server.onrender.com/api/calendar");const d=await r.json();el.dataset.loaded="1";el.innerHTML=(d.events||[]).slice(0,8).map(x=>'<div class="terminal-event"><b>'+safe(x.title)+'</b><small>'+safe(x.currency)+' · '+safe(x.impact)+' · '+safe(x.date||"")+'</small></div>').join("")||"Нет доступных событий календаря.";}catch{el.textContent="Экономический календарь временно недоступен.";}}
-  renderAudit();scan();updateLiveStatus();updateTerminal();
+  renderAudit();scan();updateLiveStatus();renderChart();updateTerminal();
   // Re-evaluate freshness even when the upstream feed silently stalls.
   setInterval(()=>{scan();updateLiveStatus();updateTerminal();},5000);
   window.addEventListener("resize",renderChart);
+  window.addEventListener("binodex:chartlibready",renderChart);
 })();
