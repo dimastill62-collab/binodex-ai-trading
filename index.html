@@ -116,5 +116,12 @@
   <script src="app.js?v=20261221-paper3"></script>
   <script src="market-feed.js?v=20261221-paper3"></script>
   <script src="telegram-miniapp.js?v=20261221-paper3"></script>\n  <script src="auto-trader.js?v=20261221-paper3"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(error => console.warn("[PWA] Service worker registration failed:", error));
+      });
+    }
+  </script>
 </body>
 </html>
