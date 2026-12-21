@@ -1,10 +1,40 @@
 "use strict";
 (() => {
-  const tg = window.Telegram && window.Telegram.WebApp;
-  if (!tg) return;
-
   const root = document.documentElement;
-  root.classList.add("telegram-miniapp");
+  const gate = document.getElementById("telegramAuthGate");
+  const statusText = document.getElementById("telegramAuthStatusText");
+  const statusBox = document.getElementById("telegramAuthStatus");
+  const openButton = document.getElementById("telegramAuthOpen");
+  const retryButton = document.getElementById("telegramAuthRetry");
+  const BOT_URL = "https://t.me/BinoDexSignalsBot";
+
+  const setStatus = (message, state) => {
+    if (statusText) statusText.textContent = message;
+    if (statusBox) {
+      statusBox.dataset.state = state || "pending";
+      const dot = statusBox.querySelector(".auth-status-dot");
+      if (dot) {
+        dot.style.background = state === "error" ? "#ff9aa8" : state === "success" ? "#69e0b0" : "#76cfff";
+        dot.style.boxShadow = state === "error" ? "0 0 12px #ff9aa8" : state === "success" ? "0 0 12px #69e0b0" : "0 0 12px #76cfff";
+      }
+    }
+  };
+
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (openButton) {
+    openButton.addEventListener("click", () => {
+      if (tg && typeof tg.openTelegramLink === "function") tg.openTelegramLink(BOT_URL);
+      else window.location.href = BOT_URL;
+    });
+  }
+  if (retryButton) retryButton.addEventListener("click", () => window.location.reload());
+
+  if (!tg) {
+    setStatus("Открой Mini App из меню бота @BinoDexSignalsBot.", "error");
+    if (openButton) openButton.hidden = false;
+    return;
+  }
+
   try {
     tg.ready();
     tg.expand();
@@ -15,39 +45,51 @@
     console.warn("[Telegram] WebApp initialization warning:", error);
   }
 
-  const note = document.getElementById("telegramLaunchNote");
-  const chip = document.getElementById("telegramUserChip");
-  if (note) note.hidden = false;
-  if (chip) chip.hidden = false;
-
   const initData = typeof tg.initData === "string" ? tg.initData : "";
   if (!initData) {
-    if (chip) chip.textContent = "TELEGRAM · ОЖИДАЕТ АВТОРИЗАЦИИ";
+    setStatus("Telegram не передал данные сессии. Запусти Mini App через кнопку бота.", "error");
+    if (retryButton) retryButton.hidden = false;
     return;
   }
+
+  setStatus("Проверяем подлинность Telegram-сессии…", "pending");
+  if (openButton) openButton.hidden = true;
 
   fetch("https://binodex-ai-trading-server.onrender.com/api/telegram/auth", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    cache: "no-store",
     body: JSON.stringify({ initData })
   })
     .then(async response => {
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "Telegram authentication failed");
+      if (!response.ok) throw new Error(result.message || "Не удалось подтвердить Telegram-сессию");
       return result;
     })
     .then(result => {
-      if (!result.ok || !result.user) throw new Error("Telegram user was not verified");
-      const firstName = result.user.first_name || "Пользователь";
-      if (chip) chip.textContent = "TG · " + firstName;
+      if (!result.ok || !result.user || !Number.isSafeInteger(Number(result.user.id))) {
+        throw new Error("Telegram-пользователь не подтверждён");
+      }
+      const user = result.user;
+      const firstName = user.first_name || "Пользователь";
+      const note = document.getElementById("telegramLaunchNote");
+      const chip = document.getElementById("telegramUserChip");
+      if (note) note.hidden = false;
+      if (chip) {
+        chip.hidden = false;
+        chip.textContent = "TG · " + firstName;
+      }
       root.dataset.telegramAuth = "verified";
-      window.dispatchEvent(new CustomEvent("binodex:telegram-auth", { detail: { user: result.user } }));
+      root.classList.remove("telegram-auth-pending");
+      root.classList.add("telegram-auth-verified");
+      window.dispatchEvent(new CustomEvent("binodex:telegram-auth", { detail: { user } }));
+      setStatus("Доступ подтверждён. Добро пожаловать!", "success");
+      if (gate) gate.setAttribute("aria-hidden", "true");
     })
     .catch(error => {
-      console.warn("[Telegram] Authentication unavailable:", error.message);
-      if (chip) chip.textContent = error.message.includes("not configured")
-        ? "TG · НАСТРОЙКА БОТА"
-        : "TG · НЕ АВТОРИЗОВАН";
+      console.warn("[Telegram] Authentication failed:", error.message);
       root.dataset.telegramAuth = "unverified";
+      setStatus(error.message || "Ошибка проверки Telegram. Попробуй ещё раз.", "error");
+      if (retryButton) retryButton.hidden = false;
     });
 })();
