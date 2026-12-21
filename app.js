@@ -539,17 +539,45 @@
             :"Нет подтверждённого направления. Не выдаю случайный сигнал.";
   }
   function populateAssetSelectors() {
-    const el = $("chartAssetSelect");
-    if (!el) return;
+    const chart = $("chartAssetSelect");
+    const terminal = $("terminalAsset");
+    const auto = $("autoAsset");
+    const feed = $("feedSymbol");
     const selectedValue = currentKey();
-    el.replaceChildren();
-    for (const item of symbols) {
-      const option = document.createElement("option");
-      option.value = keyOf(item.symbol, item.otc);
-      option.textContent = item.symbol + (item.otc ? " · OTC" : " · Forex");
-      el.appendChild(option);
+    const uniqueSymbols = [...new Set(symbols.map(x => x.symbol))];
+    if (chart) {
+      chart.replaceChildren();
+      for (const item of symbols) {
+        const option = document.createElement("option");
+        option.value = keyOf(item.symbol, item.otc);
+        option.textContent = item.symbol + (item.otc ? " · OTC" : " · Forex");
+        chart.appendChild(option);
+      }
+      chart.value = selectedValue;
     }
-    el.value = selectedValue;
+    for (const el of [terminal, auto]) {
+      if (!el) continue;
+      const keep = el.value || selectedValue;
+      el.replaceChildren();
+      for (const item of symbols) {
+        const option = document.createElement("option");
+        option.value = keyOf(item.symbol, item.otc);
+        option.textContent = item.symbol + (item.otc ? " · OTC" : " · Forex");
+        el.appendChild(option);
+      }
+      el.value = [...el.options].some(o => o.value === keep) ? keep : selectedValue;
+    }
+    if (feed) {
+      const keep = feed.value || selected.symbol;
+      feed.replaceChildren();
+      for (const symbol of uniqueSymbols) {
+        const option = document.createElement("option");
+        option.value = symbol;
+        option.textContent = symbol;
+        feed.appendChild(option);
+      }
+      feed.value = uniqueSymbols.includes(keep) ? keep : selected.symbol;
+    }
   }
   populateAssetSelectors();
   $("terminalAsset")?.addEventListener("change",e=>{const [symbol,otc]=e.target.value.split("|");selectInstrument(symbol,otc==="true");updateTerminal();});
