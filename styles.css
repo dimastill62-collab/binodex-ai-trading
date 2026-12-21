@@ -301,3 +301,14 @@ html.telegram-miniapp .readonly-label{font-size:8px}
 .auto-trader-foot{display:flex;justify-content:space-between;gap:10px;margin-top:13px;color:#728198;font:8px 'DM Mono';letter-spacing:.6px}
 @media(max-width:700px){.auto-trader-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.auto-trader-panel{padding:14px}.auto-trader-grid{grid-template-columns:1fr}.auto-trader-foot{flex-direction:column}}
+
+
+/* TradingView-style interactive chart */
+.tv-chart-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #293744}
+.tv-chart-toolbar label{display:grid;gap:6px;color:#93a2af;font:9px "DM Mono",monospace;letter-spacing:1px}
+.tv-chart-toolbar select{min-width:130px;background:#17232d;border:1px solid #344653;border-radius:7px;color:#e5edf2;padding:9px 11px;font:11px "DM Mono",monospace}
+.tv-chart-status{margin-left:auto;padding:7px 10px;border:1px solid #3a514e;border-radius:20px;color:#a8c6bd;font:9px "DM Mono",monospace}
+#candleChart{width:100%;height:390px;min-height:300px;position:relative;background:#111820}
+.tv-chart-footer{display:flex;justify-content:space-between;gap:10px;padding:9px 2px 0;color:#81909d;font:9px "DM Mono",monospace}
+.terminal-chart-meta{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:3px 0 9px;color:#dce8f7;font:11px "DM Mono",monospace}
+@media(max-width:600px){#candleChart{height:330px;min-height:280px}.tv-chart-toolbar{gap:8px}.tv-chart-toolbar label{flex:1;min-width:110px}.tv-chart-toolbar select{width:100%;min-width:0}.tv-chart-status{margin-left:0}.tv-chart-footer{font-size:8px;flex-direction:column;gap:5px}}
