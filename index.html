@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" class="telegram-auth-pending">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -11,10 +11,27 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261221-miniapp-dark2">
+  <link rel="stylesheet" href="styles.css?v=20261221-winter-auth1">
   <title>BinoDex Signals</title>
 </head>
 <body class="signals-page">
+  <section class="telegram-auth-gate" id="telegramAuthGate" aria-live="polite">
+    <div class="snow-layer snow-layer-one" aria-hidden="true"></div>
+    <div class="snow-layer snow-layer-two" aria-hidden="true"></div>
+    <div class="snow-glow" aria-hidden="true"></div>
+    <div class="auth-card">
+      <div class="auth-emblem"><span> B </span><i>❄</i></div>
+      <div class="auth-kicker">WINTER EDITION · SECURE ACCESS</div>
+      <h1>BINO<span>DEX</span></h1>
+      <p class="auth-lead">Торговый терминал начинается с безопасного входа.</p>
+      <div class="auth-divider"><span></span>TELEGRAM IDENTITY<span></span></div>
+      <div class="auth-status" id="telegramAuthStatus"><span class="auth-status-dot"></span><span id="telegramAuthStatusText">Проверяем подключение Telegram…</span></div>
+      <button class="auth-telegram-btn" id="telegramAuthOpen" type="button"><span class="telegram-paper-plane">➤</span> Открыть через Telegram</button>
+      <button class="auth-retry-btn" id="telegramAuthRetry" type="button" hidden>Повторить проверку</button>
+      <div class="auth-security"><span>✦</span> Защищённая проверка сессии · Без пароля</div>
+    </div>
+    <div class="auth-bottom-note">BINO<span>DEX</span> · MARKET INTELLIGENCE</div>
+  </section>
   <main class="signals-shell">
     <header class="signals-header">
       <a class="signals-brand" href="./"><span class="signals-mark">B</span><span><b>BINO<span>DEX</span></b><small>MARKET SIGNALS</small></span></a>
@@ -96,8 +113,8 @@
     <footer class="signals-footer"><span>BINO<span>DEX</span> SIGNALS</span><span>MARKET DATA · READ ONLY · NO AUTO TRADING</span></footer>
   </main>
   <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js" onerror="this.onerror=null;const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js';s.onload=()=>window.dispatchEvent(new Event('binodex:chartlibready'));document.head.appendChild(s)"></script>
-  <script src="app.js?v=20261221-miniapp-dark2"></script>
-  <script src="market-feed.js?v=20261221-history1"></script>
-  <script src="telegram-miniapp.js?v=20261221-miniapp-auth1"></script>\n  <script src="auto-trader.js?v=20261220-ws-status2"></script>
+  <script src="app.js?v=20261221-winter-auth1"></script>
+  <script src="market-feed.js?v=20261221-winter-auth1"></script>
+  <script src="telegram-miniapp.js?v=20261221-winter-auth1"></script>\n  <script src="auto-trader.js?v=20261221-winter-auth1"></script>
 </body>
 </html>
