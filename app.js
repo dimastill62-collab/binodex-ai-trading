@@ -20,7 +20,7 @@
   const currentFeed = () => feeds.get(currentKey()) || [];
   const priceFormat = n => n < 10 ? n.toFixed(5) : n < 100 ? n.toFixed(3) : n.toFixed(2);
   const safe = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  function parseTick(detail) {
+  function parseTick(detail, allowHistorical = false) {
     const envelope = detail && typeof detail === "object" ? detail : {};
     let v = envelope.event || envelope.data || envelope;
     if (Array.isArray(v)) v = v.length > 1 ? v[1] : v[0];
@@ -34,7 +34,7 @@
     const time = rawTime < 1e12 ? rawTime * 1000 : rawTime;
     const now = Date.now();
     // Reject delayed historical frames and impossible future timestamps: neither is a live quote.
-    if (time > now + 30000 || now - time > 120000) return null;
+    if (time > now + 30000 || (!allowHistorical && now - time > 120000)) return null;
     const rawSymbol = String(candidate.symbol || candidate.asset || "").toUpperCase();
     // Do not assign an unidentified upstream instrument to the currently selected market.
     if (!rawSymbol) return null;
@@ -73,6 +73,33 @@
   window.addEventListener("binodex:tick", e => {
     const tick = parseTick(e.detail);
     if (tick) storeTick(tick);
+  });
+  window.addEventListener("binodex:history", e => {
+    const events = Array.isArray(e.detail?.events) ? e.detail.events : [];
+    let changed = false;
+    for (const event of events) {
+      const tick = parseTick({ event, receivedAt: Date.now() }, true);
+      if (!tick) continue;
+      const key = keyOf(tick.symbol, tick.otc);
+      const list = feeds.get(key) || [];
+      const existing = list.findIndex(item => item.time === tick.time);
+      if (existing >= 0) list[existing] = tick;
+      else list.push(tick);
+      list.sort((a, b) => a.time - b.time);
+      if (list.length > 2500) list.splice(0, list.length - 2500);
+      feeds.set(key, list);
+      if (!symbols.some(item => item.symbol === tick.symbol && item.otc === tick.otc)) {
+        symbols.push({ symbol: tick.symbol, type: tick.otc ? "OTC" : "FOREX", otc: tick.otc });
+        populateAssetSelectors();
+      }
+      changed = true;
+    }
+    if (changed) {
+      scan();
+      updateLiveStatus();
+      renderChart();
+      updateTerminal();
+    }
   });
   window.addEventListener("binodex:feedstatus", e => {
     const d = e.detail || {};
