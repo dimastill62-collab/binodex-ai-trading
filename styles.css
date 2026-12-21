@@ -424,3 +424,33 @@ th,footer{color:#8da4bc!important;border-color:#1c3551!important}
 
 /* Keep the chart panel visibly initialized even before the first live tick arrives. */
 #candleChart:empty::before{content:"График готов · ожидание реальных котировок WebSocket";display:grid;place-items:center;width:100%;height:100%;min-height:300px;padding:20px;text-align:center;color:#91a7bf;font:11px "DM Mono",monospace;background:linear-gradient(180deg,#091a2e,#0b1d32);border:1px solid #1c3551;border-radius:8px}
+
+
+/* Telegram Mini App: enforce the production deep-navy palette on mobile too. */
+html.telegram-miniapp,
+html.telegram-miniapp body {
+  background: #071426 !important;
+  color: #e7f0fb !important;
+}
+html.telegram-miniapp .tg-user-chip {
+  background: #102b46 !important;
+  border: 1px solid #244c70 !important;
+  color: #9bdcf0 !important;
+}
+html.telegram-miniapp .telegram-launch-note {
+  background: #0c223a !important;
+  border-color: #244765 !important;
+  color: #9bbbd5 !important;
+}
+html.telegram-miniapp .signals-shell {
+  background: transparent !important;
+}
+html.telegram-miniapp .terminal-result,
+html.telegram-miniapp .terminal-details,
+html.telegram-miniapp .signal-audit,
+html.telegram-miniapp .audit-stats > div,
+html.telegram-miniapp .audit-row {
+  background: #091a2e !important;
+  border-color: #1c3551 !important;
+  color: #b5c9dd !important;
+}
