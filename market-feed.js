@@ -13,8 +13,16 @@
   let reconnectScheduled = false;
   let userDisconnected = false;
   let gatewayReadyPromise = null;
-  const gatewayUrl = "wss://binodex-ai-trading-server.onrender.com/ws/market";
-  const healthUrl = "https://binodex-ai-trading-server.onrender.com/api/health";
+  const gatewayOrigins = [...new Set([
+    window.location.origin,
+    "https://binodex-ai-trading-server.onrender.com"
+  ])];
+  let activeGatewayOrigin = gatewayOrigins[0];
+  const gatewayUrlFor = origin => {
+    const url = new URL("/ws/market", origin);
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    return url.toString();
+  };
 
   async function ensureGatewayReady() {
     if (gatewayReadyPromise) return gatewayReadyPromise;
@@ -22,21 +30,30 @@
       const deadline = Date.now() + 65000;
       let lastError = "Сервер запускается на Render...";
       while (Date.now() < deadline) {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 8000);
-        try {
-          const response = await fetch(healthUrl + "?t=" + Date.now(), { cache: "no-store", signal: controller.signal });
-          if (response.ok) {
-            const health = await response.json();
-            if (health && health.ok) return health;
-            lastError = "Сервер отвечает, но ещё не готов.";
-          } else lastError = "Сервер отвечает с HTTP " + response.status;
-        } catch (error) {
-          lastError = error.name === "AbortError" ? "Ожидание запуска сервера..." : error.message;
-        } finally { clearTimeout(timeout); }
+        for (const origin of gatewayOrigins) {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 8000);
+          try {
+            const response = await fetch(origin + "/api/health?t=" + Date.now(), {
+              cache: "no-store", signal: controller.signal
+            });
+            if (response.ok) {
+              const health = await response.json();
+              if (health && health.ok) {
+                activeGatewayOrigin = origin;
+                return health;
+              }
+              lastError = "Сервер отвечает, но ещё не готов.";
+            } else {
+              lastError = origin + " ответил HTTP " + response.status;
+            }
+          } catch (error) {
+            lastError = error.name === "AbortError" ? "Ожидание запуска сервера..." : error.message;
+          } finally { clearTimeout(timeout); }
+        }
         await new Promise(resolve => setTimeout(resolve, 1500));
       }
-      throw new Error("Сервер не запустился за 65 секунд. " + lastError);
+      throw new Error("Шлюз не запустился за 65 секунд. " + lastError);
     })().finally(() => { gatewayReadyPromise = null; });
     return gatewayReadyPromise;
   }
@@ -116,6 +133,7 @@
       return;
     }
     if (userDisconnected) return;
+    const gatewayUrl = gatewayUrlFor(activeGatewayOrigin);
     log("Сервер готов. Открываю WebSocket: " + gatewayUrl);
     try { socket = new WebSocket(gatewayUrl); } catch (error) { setButtons(false); setStatus("error", "Ошибка создания WebSocket: " + error.message); log(error.stack || error.message); return; }
     setStatus("connecting", "Подключение к серверному шлюзу...");
