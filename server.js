@@ -14,6 +14,24 @@ const SYMBOL_PATTERN = /^[A-Z0-9._-]{3,24}\/?[A-Z0-9._-]{0,12}(-OTC)?$/;
 
 const app = express();
 app.disable("x-powered-by");
+
+// Telegram Mini App is hosted separately from the market gateway.
+// Allow only the production Mini App origin to call the identity endpoint.
+const MINI_APP_ORIGIN = process.env.BINODEX_MINI_APP_ORIGIN || "https://binodex-ai-trading.onrender.com";
+app.use((req, res, next) => {
+  const origin = req.get("Origin");
+  if (origin === MINI_APP_ORIGIN) {
+    res.set("Access-Control-Allow-Origin", MINI_APP_ORIGIN);
+    res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+    res.set("Access-Control-Allow-Headers", "Content-Type");
+    res.set("Access-Control-Max-Age", "600");
+    res.vary("Origin");
+  }
+  if (req.method === "OPTIONS" && req.path === "/api/telegram/auth") {
+    return origin === MINI_APP_ORIGIN ? res.sendStatus(204) : res.sendStatus(403);
+  }
+  next();
+});
 app.use(express.json({ limit: "16kb" }));
 app.use(express.static(path.join(__dirname), { extensions: ["html"] }));
 
