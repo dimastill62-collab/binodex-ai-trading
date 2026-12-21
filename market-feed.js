@@ -75,7 +75,7 @@
       const otcSymbols = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
       const subscriptions = forex.map(symbol => ({ symbol, interval, otc: false }));
       if (otc) subscriptions.push(...otcSymbols.map(symbol => ({ symbol, interval, otc: true })));
-      return { type: "subscribe_many", subscriptions };
+      return { type: "subscribe_many", subscriptions, selected: { symbol: $("feedSymbol").value, interval, otc } };
     }
     return { type: "subscribe", symbol: $("feedSymbol").value, interval, otc };
   }
@@ -143,6 +143,9 @@
       if (data.type === "status") {
         setStatus(data.state || "unknown", "Источник: " + (data.source || "gateway") + " · состояние: " + (data.state || "unknown"));
         window.dispatchEvent(new CustomEvent("binodex:feedstatus", { detail: data }));
+      } else if (data.type === "upstream-history" && Array.isArray(data.events)) {
+        window.dispatchEvent(new CustomEvent("binodex:history", { detail: { events: data.events, symbol: data.symbol, otc: data.otc } }));
+        setStatus("receiving", "История котировок загружена из серверного кэша.");
       } else if (data.type === "error") {
         setStatus("error", data.message || "Ошибка шлюза");
       } else if (data.type === "upstream-event" || data.type === "upstream-raw") {
