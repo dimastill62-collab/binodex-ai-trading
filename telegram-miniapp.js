@@ -8,8 +8,8 @@
   try {
     tg.ready();
     tg.expand();
-    tg.setHeaderColor("#f2f5f8");
-    tg.setBackgroundColor("#f2f5f8");
+    tg.setHeaderColor("#071426");
+    tg.setBackgroundColor("#071426");
     if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
   } catch (error) {
     console.warn("[Telegram] WebApp initialization warning:", error);
@@ -26,7 +26,7 @@
     return;
   }
 
-  fetch("/api/telegram/auth", {
+  fetch("https://binodex-ai-trading-server.onrender.com/api/telegram/auth", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ initData })
