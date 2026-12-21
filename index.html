@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261221-paper1">
+  <link rel="stylesheet" href="styles.css?v=20261221-paper2">
   <title>BinoDex Signals</title>
 </head>
 <body class="signals-page">
@@ -35,11 +35,11 @@
   <main class="signals-shell">
     <header class="signals-header">
       <a class="signals-brand" href="./"><span class="signals-mark">B</span><span><b>BINO<span>DEX</span></b><small>MARKET SIGNALS</small></span></a>
-      <div class="signals-header-right"><span class="connection"><i></i><span id="connectionText">WS DATA · READ ONLY</span></span><span class="readonly-label">READ ONLY · NO TRADING</span><span class="tg-user-chip" id="telegramUserChip" hidden>TELEGRAM</span></div>
+      <div class="signals-header-right"><span class="connection"><i></i><span id="connectionText">WS DATA · READ ONLY</span></span><span class="readonly-label">READ ONLY · NO BROKER ORDERS</span><span class="tg-user-chip" id="telegramUserChip" hidden>TELEGRAM</span></div>
     </header>
 
     <section class="signals-intro">
-      <div><div class="eyebrow">LIVE MARKET INTELLIGENCE</div><h1>Рыночные сигналы</h1><p>Анализ котировок Binodex в реальном времени. Только сигналы и рыночные данные — без подключения торгового аккаунта и без исполнения сделок.</p><div class="telegram-launch-note" id="telegramLaunchNote" hidden>Работает внутри Telegram · безопасная авторизация · адаптировано для телефона</div></div>
+      <div><div class="eyebrow">LIVE MARKET INTELLIGENCE</div><h1>Рыночные сигналы</h1><p>Анализ котировок BinoDex в реальном времени. Сигналы и локальная симуляция сделок; подключение торгового аккаунта и отправка ордеров брокеру отключены.</p><div class="telegram-launch-note" id="telegramLaunchNote" hidden>Работает внутри Telegram · безопасная авторизация · адаптировано для телефона</div></div>
       <div class="signals-orbit"><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit-core">BD</div><b class="orbit-tag">SIGNAL ENGINE</b></div>
     </section>
 
@@ -108,13 +108,13 @@
       <div class="panel-head signals-scanner-head"><div><div class="eyebrow">02 / SIGNAL SCANNER</div><h2>Список сигналов</h2><p class="section-intro">UP — движение вверх · DOWN — движение вниз · WAIT — недостаточно подтверждений или нет свежих котировок.</p></div><div class="scanner-actions"><label class="market-search">ПОИСК<input id="marketSearch" type="search" placeholder="Например EUR/USD" autocomplete="off"></label><label class="market-filter">РЫНОК<select id="market"><option value="all">Все рынки</option><option value="otc">OTC</option><option value="forex">Forex</option></select></label><button class="soft-btn" id="scanBtn" type="button">↻ Обновить</button></div></div>
       <div class="signal-legend"><span><i class="legend-up"></i> UP</span><span><i class="legend-down"></i> DOWN</span><span><i class="legend-wait"></i> WAIT</span><span class="signal-rule">Нужно 55 тиков · 26 индикаторов · СИЛА — согласованность, не вероятность выигрыша</span></div>
       <div class="market-list" id="marketList" aria-live="polite"><div class="empty-state"><b>Подключаем рыночные данные…</b><p>Сигналы появятся после получения и проверки котировок.</p></div></div>
-      <p class="signal-disclaimer">Сигналы формируются по техническим индикаторам и не гарантируют точность или прибыль. При устаревших котировках направление автоматически переключается на WAIT. Система не открывает сделки и не подключается к торговому аккаунту.</p>
+      <p class="signal-disclaimer">Сигналы формируются по техническим индикаторам и не гарантируют точность или прибыль. При устаревших котировках направление автоматически переключается на WAIT. Симулятор не отправляет ордера брокеру и не подключается к торговому аккаунту.</p>
     </section>
-    <footer class="signals-footer"><span>BINO<span>DEX</span> SIGNALS</span><span>MARKET DATA · READ ONLY · NO AUTO TRADING</span></footer>
+    <footer class="signals-footer"><span>BINO<span>DEX</span> SIGNALS</span><span>MARKET DATA · PAPER SIMULATOR · NO BROKER ORDERS</span></footer>
   </main>
   <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js" onerror="this.onerror=null;const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js';s.onload=()=>window.dispatchEvent(new Event('binodex:chartlibready'));document.head.appendChild(s)"></script>
-  <script src="app.js?v=20261221-paper1"></script>
-  <script src="market-feed.js?v=20261221-paper1"></script>
-  <script src="telegram-miniapp.js?v=20261221-paper1"></script>\n  <script src="auto-trader.js?v=20261221-paper1"></script>
+  <script src="app.js?v=20261221-paper2"></script>
+  <script src="market-feed.js?v=20261221-paper2"></script>
+  <script src="telegram-miniapp.js?v=20261221-paper2"></script>\n  <script src="auto-trader.js?v=20261221-paper2"></script>
 </body>
 </html>
