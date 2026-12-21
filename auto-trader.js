@@ -34,8 +34,9 @@
   function money(value) { return Number(value).toFixed(2); }
   function selectedMarket() {
     const value = $("autoAsset")?.value || "USD/JPY|true";
-    const [symbol, otc] = value.split("|");
-    return { symbol, otc: otc === "true" };
+    const [symbol, marketType] = value.split("|");
+    const normalized = String(marketType || "").toUpperCase();
+    return { symbol, otc: normalized === "TRUE" || normalized === "OTC" };
   }
   function render() {
     if (stateTag) {
