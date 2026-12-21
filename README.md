@@ -1,13 +1,14 @@
 # BinoDex Signals
 
-Signals-only market analysis for BinoDex quotes, available as a website and Telegram Mini App.
+BinoDex market analysis and a local paper-trading simulator, available as a website and Telegram Mini App.
 
 ## Features
 - Live Forex and OTC market data through the server-side WebSocket gateway.
 - UP / DOWN / WAIT technical signals with stale-data protection.
 - Responsive Telegram Mini App layout and Telegram WebApp lifecycle integration.
 - Server-side validation of Telegram `initData` using the bot token and a 24-hour freshness limit.
-- Read-only interface: no broker account connection, order execution, or auto-trading.
+- Local paper-trading simulator: uses fresh WS ticks and immutable signal snapshots, with virtual balance, expiry settlement, per-session trade/loss caps, and a stop control.
+- The simulator is not connected to the BinoDex account: it does not send broker demo or real orders. Its 80% payout is a configurable-model assumption shown for simulation only.
 
 ## Run
 `npm install`
