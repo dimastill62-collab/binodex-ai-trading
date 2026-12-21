@@ -55,17 +55,31 @@
   setStatus("Проверяем подлинность Telegram-сессии…", "pending");
   if (openButton) openButton.hidden = true;
 
-  fetch("https://binodex-ai-trading-server.onrender.com/api/telegram/auth", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    cache: "no-store",
-    body: JSON.stringify({ initData })
-  })
-    .then(async response => {
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "Не удалось подтвердить Telegram-сессию");
-      return result;
-    })
+  async function authenticateTelegramSession(rawInitData) {
+    const origins = [...new Set([
+      window.location.origin,
+      "https://binodex-ai-trading-server.onrender.com"
+    ])];
+    let lastError = null;
+    for (const origin of origins) {
+      try {
+        const response = await fetch(origin + "/api/telegram/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ initData: rawInitData })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || "HTTP " + response.status);
+        return result;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError || new Error("Сервис проверки Telegram недоступен.");
+  }
+
+  authenticateTelegramSession(initData)
     .then(result => {
       if (!result.ok || !result.user || !Number.isSafeInteger(Number(result.user.id))) {
         throw new Error("Telegram-пользователь не подтверждён");
