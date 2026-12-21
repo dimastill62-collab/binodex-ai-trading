@@ -454,3 +454,37 @@ html.telegram-miniapp .audit-row {
   border-color: #1c3551 !important;
   color: #b5c9dd !important;
 }
+
+
+/* Winter Telegram authentication gate */
+.telegram-auth-pending .signals-shell{visibility:hidden;pointer-events:none}
+.telegram-auth-gate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:28px 18px;background:radial-gradient(ellipse at 50% 34%,#16385d 0%,#0b1e36 42%,#050d1b 100%);color:#eff8ff}
+.telegram-auth-verified .telegram-auth-gate{display:none}
+.snow-glow{position:absolute;width:min(78vw,720px);height:min(78vw,720px);border-radius:50%;background:radial-gradient(circle,#78cfff18 0%,#4ca7ff0b 38%,transparent 70%);filter:blur(12px);pointer-events:none}
+.snow-layer{position:absolute;inset:-120% 0 0;pointer-events:none;background-repeat:repeat;background-size:230px 230px;opacity:.5;animation:snow-fall 24s linear infinite}
+.snow-layer-one{background-image:radial-gradient(2px 2px at 22px 34px,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 108px 88px,#d8efff 98%,transparent),radial-gradient(2px 2px at 186px 160px,#fff 98%,transparent),radial-gradient(1px 1px at 62px 192px,#b8ddff 98%,transparent);background-size:230px 230px}
+.snow-layer-two{background-image:radial-gradient(3px 3px at 48px 72px,#eaf7ff 98%,transparent),radial-gradient(2px 2px at 164px 28px,#fff 98%,transparent),radial-gradient(2px 2px at 205px 196px,#d5efff 98%,transparent);background-size:290px 290px;opacity:.28;animation-duration:37s;animation-direction:reverse}
+@keyframes snow-fall{from{transform:translate3d(0,-12%,0)}to{transform:translate3d(-28px,38%,0)}}
+.auth-card{position:relative;z-index:2;width:min(100%,420px);padding:38px 32px 28px;border:1px solid #a9d8ff38;border-radius:26px;background:linear-gradient(150deg,#102b48ed,#091a2ff2 72%);box-shadow:0 28px 90px #0008,inset 0 1px #ffffff20;backdrop-filter:blur(18px);text-align:center}
+.auth-emblem{position:relative;display:grid;place-items:center;width:76px;height:76px;margin:0 auto 22px;border:1px solid #b9e5ff6b;border-radius:24px;background:linear-gradient(145deg,#b7eaff30,#5b9fff12);box-shadow:0 0 36px #72caff24,inset 0 1px #fff4}
+.auth-emblem span{font-size:35px;font-weight:800;letter-spacing:-3px;color:#eaf8ff;text-shadow:0 0 22px #7bcaff8a}
+.auth-emblem i{position:absolute;right:-8px;top:-10px;color:#bceaff;font-size:23px;font-style:normal;text-shadow:0 0 15px #8bd5ff}
+.auth-kicker{font:500 9px 'DM Mono',monospace;letter-spacing:2.2px;color:#8dbde0}
+.auth-card h1{margin:10px 0 7px;font-size:29px;letter-spacing:3px;color:#f3faff}
+.auth-card h1 span,.auth-bottom-note span{color:#7ecbff}
+.auth-lead{margin:0 auto 25px;max-width:290px;color:#a8c1d8;font-size:13px;line-height:1.65}
+.auth-divider{display:flex;align-items:center;gap:12px;margin:0 0 18px;color:#7e9fbb;font:500 9px 'DM Mono',monospace;letter-spacing:1.6px}
+.auth-divider span{height:1px;flex:1;background:linear-gradient(90deg,transparent,#9cccfb55)}
+.auth-divider span:last-child{transform:rotate(180deg)}
+.auth-status{display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;margin-bottom:16px;padding:10px 12px;border:1px solid #83b9e633;border-radius:12px;background:#d6edff09;color:#c5dced;font-size:11px}
+.auth-status-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#76cfff;box-shadow:0 0 12px #76cfff;animation:auth-pulse 1.4s ease-in-out infinite}
+@keyframes auth-pulse{50%{opacity:.35;box-shadow:0 0 3px #76cfff}}
+.auth-telegram-btn{display:flex;align-items:center;justify-content:center;gap:11px;width:100%;min-height:50px;border:1px solid #b7e5ff80;border-radius:13px;background:linear-gradient(110deg,#b8eaff,#72bfff);color:#08213a;font:800 13px Manrope,sans-serif;box-shadow:0 8px 26px #51a9ed30;cursor:pointer;transition:transform .18s,filter .18s}
+.auth-telegram-btn:hover{transform:translateY(-1px);filter:brightness(1.06)}
+.telegram-paper-plane{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#0b3458;color:#c8edff;font-size:13px}
+.auth-retry-btn{margin:13px auto 0;border:0;background:transparent;color:#9dd6ff;text-decoration:underline;font:600 11px Manrope,sans-serif;cursor:pointer}
+.auth-security{margin-top:22px;color:#7f9bb5;font-size:10px}
+.auth-security span{color:#9edbff;margin-right:5px}
+.auth-bottom-note{position:absolute;z-index:2;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#6e8aa5;font:500 9px 'DM Mono',monospace;letter-spacing:2px}
+@media(max-width:480px){.auth-card{padding:32px 23px 25px;border-radius:22px}.auth-emblem{width:68px;height:68px}.auth-card h1{font-size:26px}}
+@media(prefers-reduced-motion:reduce){.snow-layer,.auth-status-dot{animation:none!important}.auth-telegram-btn{transition:none}}
