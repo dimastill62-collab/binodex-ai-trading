@@ -287,7 +287,7 @@ function sendMarketHistory(client, subscription) {
   const key = sub.symbol + "|" + sub.otc;
   const history = marketHistory.get(key) || [];
   if (!history.length) return;
-  const events = history.slice(-1000).map(({ timestampMs, ...tick }) => ["graphic", tick]);
+  const events = history.slice(-150).map(({ timestampMs, ...tick }) => ["graphic", tick]);
   sendJson(client, { type: "upstream-history", symbol: sub.symbol, otc: sub.otc, events, receivedAt: Date.now() });
 }
 
@@ -479,7 +479,7 @@ wss.on("connection", (client, request) => {
       console.log("[WS] multi-subscription requested", list);
       if (!upstream || upstream.readyState === WebSocket.CLOSED) connectUpstream();
       else if (upstreamState === "connected") list.forEach(sendUpstreamSubscription);
-      sendMarketHistory(client, validSubscription(message.selected) || list[0]);
+      for (const sub of list) sendMarketHistory(client, sub);
       sendJson(client, { type: "subscription", accepted: true, count: list.length });
       return;
     }
