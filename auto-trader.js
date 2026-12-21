@@ -5,77 +5,199 @@
   const feedback = $("autoTraderFeedback");
   if (!feedback) return;
 
-  // This panel observes the existing broker-market WebSocket feed only.
-  // It deliberately has no order, balance, login, cookie, or session-token code.
+  const startButton = $("autoStartBtn");
+  const stateTag = $("autoTraderState");
   const notice = document.querySelector(".auto-trader-notice");
-  const live = document.createElement("div");
-  live.className = "auto-trader-notice";
-  live.id = "autoTraderWsStatus";
-  live.setAttribute("aria-live", "polite");
-  live.innerHTML = "<b>WS: ожидание статуса</b><span>Ожидается состояние серверного рыночного WebSocket.</span>";
-  if (notice) notice.insertAdjacentElement("afterend", live);
+  const panel = $("autoTrader");
+  const stats = document.createElement("div");
+  stats.className = "auto-trader-feedback";
+  stats.id = "paperTraderStats";
+  stats.setAttribute("aria-live", "polite");
+  stats.innerHTML = "<b>ВИРТУАЛЬНЫЙ СЧЁТ</b><span>Баланс: 1 000.00 · Сделок: 0 · Побед: 0 · Убытков: 0 · Открытых: 0</span>";
+  if (notice) notice.insertAdjacentElement("afterend", stats);
+  else panel?.appendChild(stats);
 
-  let wsState = "ожидание";
+  const MODEL_PAYOUT = 0.80;
+  const INITIAL_BALANCE = 1000;
+  let running = false;
+  let balance = INITIAL_BALANCE;
+  let totalTrades = 0;
+  let wins = 0;
+  let losses = 0;
+  let draws = 0;
+  let lossTotal = 0;
+  let openTrade = null;
+  let lastSignalAt = 0;
   let tickCount = 0;
   let lastTickAt = 0;
 
-  function renderWsStatus() {
-    const age = lastTickAt ? Math.max(0, Date.now() - lastTickAt) : Infinity;
-    const fresh = age <= 15000;
-    const ageText = Number.isFinite(age) ? Math.floor(age / 1000) + " сек. назад" : "ещё не получено";
-    const title = live.querySelector("b");
-    const detail = live.querySelector("span");
-    if (!title || !detail) return;
-    title.textContent = "WS MARKET DATA · " + wsState.toUpperCase();
-    detail.textContent = "Получено обновлений: " + tickCount + " · последняя котировка: " + ageText +
-      (fresh ? " · поток свежий" : " · свежая котировка не подтверждена") +
-      ". Это только чтение рыночных данных; торговые команды не отправляются.";
+  function money(value) { return Number(value).toFixed(2); }
+  function selectedMarket() {
+    const value = $("autoAsset")?.value || "USD/JPY|true";
+    const [symbol, otc] = value.split("|");
+    return { symbol, otc: otc === "true" };
   }
-
-  window.addEventListener("binodex:feedstatus", event => {
-    const detail = event.detail || {};
-    wsState = String(detail.state || "неизвестно");
-    renderWsStatus();
-  });
-  window.addEventListener("binodex:tick", () => {
-    tickCount += 1;
-    lastTickAt = Date.now();
-    renderWsStatus();
-  });
-  setInterval(renderWsStatus, 1000);
-
-  const validate = () => {
-    const amount = Number($("autoAmount").value);
-    const maxTrades = Number($("autoMaxTrades").value);
-    const lossLimit = Number($("autoLossLimit").value);
-    const strength = Number($("autoMinStrength").value);
+  function render() {
+    if (stateTag) {
+      stateTag.textContent = running ? "СИМУЛЯТОР АКТИВЕН" : "СИМУЛЯТОР ОСТАНОВЛЕН";
+      stateTag.classList.toggle("auto-blocked", !running);
+    }
+    if (startButton) startButton.textContent = running ? "Остановить симулятор" : "Запустить симулятор";
+    stats.innerHTML = "<b>ВИРТУАЛЬНЫЙ СЧЁТ · " + (running ? "RUNNING" : "STOPPED") + "</b><span>Баланс: " + money(balance) +
+      " · Сделок: " + totalTrades + " · Побед: " + wins + " · Убытков: " + losses + " · Ничьи: " + draws +
+      " · Открытых: " + (openTrade ? 1 : 0) + (openTrade ? " · " + openTrade.symbol + (openTrade.otc ? " OTC" : " Forex") +
+      " " + openTrade.direction + " · вход " + openTrade.entry.toString() : "") +
+      " · Потери: " + money(lossTotal) + " · WS ticks: " + tickCount;
+  }
+  function setFeedback(message, error = false) {
+    feedback.className = "auto-trader-feedback" + (error ? " is-error" : " is-valid");
+    feedback.textContent = message;
+  }
+  function validate() {
+    const amount = Number($("autoAmount")?.value);
+    const maxTrades = Number($("autoMaxTrades")?.value);
+    const lossLimit = Number($("autoLossLimit")?.value);
+    const strength = Number($("autoMinStrength")?.value);
+    const expiry = Number($("autoExpiry")?.value);
     const errors = [];
-    if (!Number.isFinite(amount) || amount < 1 || amount > 10000) errors.push("Сумма сделки должна быть от $1 до $10 000.");
-    if (!Number.isInteger(maxTrades) || maxTrades < 1 || maxTrades > 100) errors.push("Лимит сделок должен быть целым числом от 1 до 100.");
+    if (!Number.isFinite(amount) || amount < 1 || amount > 10000) errors.push("Сумма должна быть от $1 до $10 000.");
+    if (!Number.isInteger(maxTrades) || maxTrades < 1 || maxTrades > 100) errors.push("Лимит сделок: целое число от 1 до 100.");
     if (!Number.isFinite(lossLimit) || lossLimit < 1 || lossLimit > 100000) errors.push("Лимит убытка должен быть от $1 до $100 000.");
-    if (!Number.isFinite(strength) || strength < 50 || strength > 100) errors.push("Минимальная сила сигнала должна быть от 50 до 100%.");
-    if (errors.length) {
-      feedback.className = "auto-trader-feedback is-error";
-      feedback.textContent = errors.join(" ");
+    if (!Number.isFinite(strength) || strength < 50 || strength > 100) errors.push("Сила сигнала должна быть от 50 до 100%.");
+    if (!Number.isFinite(expiry) || expiry < 5 || expiry > 300) errors.push("Экспирация должна быть от 5 до 300 секунд.");
+    if (errors.length) { setFeedback(errors.join(" "), true); return false; }
+    return true;
+  }
+  function marketMatches(trade, tick) {
+    return trade.symbol === tick.symbol && trade.otc === tick.otc;
+  }
+  function parseTick(detail) {
+    const envelope = detail && typeof detail === "object" ? detail : {};
+    let value = envelope.event || envelope.data || envelope;
+    if (Array.isArray(value)) value = value.length > 1 ? value[1] : value[0];
+    if (typeof value === "string") { try { value = JSON.parse(value); } catch { return null; } }
+    if (!value || typeof value !== "object") return null;
+    const item = value.data && typeof value.data === "object" ? value.data : value;
+    const rawSymbol = String(item.symbol || item.asset || "").toUpperCase();
+    const price = Number(item.price ?? item.close ?? item.last ?? item.rate ?? item.value);
+    const rawTime = Number(item.timestamp ?? item.time ?? item.ts ?? envelope.receivedAt ?? Date.now());
+    if (!rawSymbol || !Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return null;
+    const otc = rawSymbol.endsWith("-OTC");
+    const symbol = rawSymbol.replace(/-OTC$/, "");
+    return { symbol, otc, price, time: rawTime < 1e12 ? rawTime * 1000 : rawTime };
+  }
+  function stopForRisk(reason) {
+    running = false;
+    render();
+    setFeedback(reason, true);
+  }
+  function settle(tick) {
+    if (!openTrade || !marketMatches(openTrade, tick) || tick.time < openTrade.expiresAt) return;
+    const trade = openTrade;
+    openTrade = null;
+    if (tick.price === trade.entry) {
+      balance += trade.amount;
+      draws += 1;
+      setFeedback("Симуляция: ничья. Ставка возвращена. Виртуальный баланс: $" + money(balance) + ".");
+    } else {
+      const won = trade.direction === "UP" ? tick.price > trade.entry : tick.price < trade.entry;
+      if (won) {
+        const profit = trade.amount * MODEL_PAYOUT;
+        balance += trade.amount + profit;
+        wins += 1;
+        setFeedback("Симуляция: WIN +" + money(profit) + " (модельная выплата 80%). Баланс: $" + money(balance) + ".");
+      } else {
+        losses += 1;
+        lossTotal += trade.amount;
+        setFeedback("Симуляция: LOSS -" + money(trade.amount) + ". Баланс: $" + money(balance) + ".");
+      }
+    }
+    render();
+    const lossLimit = Number($("autoLossLimit").value);
+    if ($("autoStopAfterLoss").checked && lossTotal >= lossLimit) {
+      stopForRisk("Достигнут лимит виртуального убытка $" + money(lossLimit) + ". Симулятор остановлен.");
+    } else if (totalTrades >= Number($("autoMaxTrades").value)) {
+      running = false;
+      render();
+      setFeedback("Достигнут лимит виртуальных сделок за сессию. Симулятор остановлен.");
+    }
+  }
+  function openPaperTrade(signal) {
+    if (!running) return;
+    if (!signal || !["UP", "DOWN"].includes(signal.direction)) {
+      setFeedback("Вход пропущен: сигнал не подтвердил BUY или SELL.");
       return;
     }
-    const asset = $("autoAsset").selectedOptions[0].textContent;
-    const expiry = $("autoExpiry").selectedOptions[0].textContent;
-    feedback.className = "auto-trader-feedback is-valid";
-    feedback.textContent = "Настройки корректны: " + asset + " · экспирация " + expiry +
-      " · сумма $" + amount.toFixed(2) + " · до " + maxTrades + " сделок за сессию · стоп-лимит $" +
-      lossLimit.toFixed(2) + " · сила сигнала от " + strength +
-      "%. Проверка локальная. WS используется только для чтения котировок; торговое исполнение не подключено.";
-  };
+    if (openTrade) { setFeedback("Вход пропущен: предыдущая виртуальная сделка ещё открыта."); return; }
+    const market = selectedMarket();
+    if (signal.symbol !== market.symbol || signal.otc !== market.otc) return;
+    if (!Number.isFinite(signal.price) || signal.price <= 0 || Date.now() - signal.requestedAt > 15000 || signal.requestedAt > Date.now() + 1000) {
+      setFeedback("Вход пропущен: цена сигнала отсутствует или устарела.", true);
+      return;
+    }
+    if (signal.requestedAt === lastSignalAt) return;
+    lastSignalAt = signal.requestedAt;
+    const amount = Number($("autoAmount").value);
+    const maxTrades = Number($("autoMaxTrades").value);
+    const minStrength = Number($("autoMinStrength").value);
+    const strength = Number(signal.strength || 0);
+    if (totalTrades >= maxTrades) { stopForRisk("Достигнут лимит виртуальных сделок за сессию. Симулятор остановлен."); return; }
+    if (strength < minStrength) { setFeedback("Вход пропущен: сила сигнала " + strength + "% ниже порога " + minStrength + "%."); return; }
+    if ($("autoConfirmOnly").checked && !["UP", "DOWN"].includes(signal.direction)) return;
+    if (amount > balance) { stopForRisk("Недостаточно виртуального баланса для следующей ставки."); return; }
+    const expiryMs = Number($("autoExpiry").value) * 1000;
+    balance -= amount;
+    totalTrades += 1;
+    openTrade = {
+      symbol: signal.symbol, otc: signal.otc, direction: signal.direction,
+      entry: signal.price, amount, openedAt: signal.requestedAt,
+      expiresAt: signal.requestedAt + expiryMs
+    };
+    setFeedback("Виртуальная сделка открыта: " + signal.symbol + (signal.otc ? " OTC" : " Forex") +
+      " · " + (signal.direction === "UP" ? "BUY" : "SELL") + " · ставка $" + money(amount) +
+      " · вход " + signal.price + " · экспирация " + Number($("autoExpiry").value) +
+      " сек. Брокеру ордер не отправлялся.");
+    render();
+  }
 
-  $("autoValidateBtn").addEventListener("click", validate);
-  $("autoStartBtn").addEventListener("click", () => {
-    feedback.className = "auto-trader-feedback is-error";
-    feedback.textContent = "Запуск невозможен: подтверждённого официального торгового API нет. Никакие сделки не отправлены.";
+  window.addEventListener("binodex:tick", event => {
+    const tick = parseTick(event.detail);
+    if (!tick) return;
+    tickCount += 1;
+    lastTickAt = Date.now();
+    if (openTrade) settle(tick);
+    else render();
   });
-  formIds.forEach(id => $(id).addEventListener("change", () => {
+  window.addEventListener("binodex:signal", event => openPaperTrade(event.detail || {}));
+
+  $("autoValidateBtn")?.addEventListener("click", () => {
+    if (!validate()) return;
+    const market = selectedMarket();
+    setFeedback("Параметры корректны: " + market.symbol + (market.otc ? " OTC" : " Forex") +
+      " · $" + money(Number($("autoAmount").value)) + " · экспирация " + $("autoExpiry").value +
+      " сек. · лимит " + $("autoMaxTrades").value + " сделок · стоп $" +
+      money(Number($("autoLossLimit").value)) + " · минимальная сила " +
+      $("autoMinStrength").value + "%. Это локальный симулятор, не счёт BinoDex.");
+  });
+  startButton?.addEventListener("click", () => {
+    if (running) {
+      running = false;
+      render();
+      setFeedback("Симулятор остановлен. Уже открытая виртуальная сделка останется открытой до следующей подходящей котировки.");
+      return;
+    }
+    if (!validate()) return;
+    if (openTrade) { setFeedback("Сначала дождись закрытия открытой виртуальной сделки.", true); return; }
+    running = true;
+    totalTrades = 0; wins = 0; losses = 0; draws = 0; lossTotal = 0;
+    balance = INITIAL_BALANCE;
+    lastSignalAt = 0;
+    render();
+    setFeedback("Симулятор запущен. Для виртуального входа выбери тот же актив в терминале и нажми «Получить сигнал». Входы выполняются только по свежему подтверждённому сигналу.");
+  });
+  formIds.forEach(id => $(id)?.addEventListener("change", () => {
     feedback.className = "auto-trader-feedback";
     feedback.textContent = "Настройки изменены. Нажми «Проверить настройки» повторно.";
   }));
-  renderWsStatus();
+  render();
 })();
