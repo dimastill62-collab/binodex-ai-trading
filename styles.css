@@ -420,3 +420,7 @@ th,footer{color:#8da4bc!important;border-color:#1c3551!important}
 @media(max-width:650px){
   .sidebar{background:#091a2e!important;border-color:#1c3551!important}
 }
+
+
+/* Keep the chart panel visibly initialized even before the first live tick arrives. */
+#candleChart:empty::before{content:"График готов · ожидание реальных котировок WebSocket";display:grid;place-items:center;width:100%;height:100%;min-height:300px;padding:20px;text-align:center;color:#91a7bf;font:11px "DM Mono",monospace;background:linear-gradient(180deg,#091a2e,#0b1d32);border:1px solid #1c3551;border-radius:8px}
