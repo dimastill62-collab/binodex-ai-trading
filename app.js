@@ -387,6 +387,7 @@
     const host = $("candleChart");
     if (!host || !window.LightweightCharts) return false;
     if (tvChart) return true;
+    host.replaceChildren();
     tvChart = LightweightCharts.createChart(host, {
       width: Math.max(320, host.clientWidth || 900), height: 390,
       layout: { background: { type: "solid", color: "#111820" }, textColor: "#aebbc7", fontFamily: "DM Mono, monospace" },
@@ -432,7 +433,8 @@
     if (source) source.textContent = fresh ? "LIVE WS" : (list.length ? "STALE DATA" : (!selected.otc && forexMarketClosed() ? "FOREX MARKET CLOSED" : "WAITING FOR WS"));
     if ($("terminalChartPrice")) $("terminalChartPrice").textContent = last ? "Цена: " + priceFormat(last.price) : "Цена: —";
     if (!ensureTvChart()) {
-      host.textContent = "Не удалось загрузить графическую библиотеку. Проверь подключение к интернету.";
+      if (source) source.textContent = "LOADING CHART LIBRARY";
+      host.setAttribute("aria-label", "Загрузка библиотеки графика");
       return;
     }
     tvCandleSeries.setData(bars);
@@ -443,6 +445,10 @@
     if (!bars.length) host.setAttribute("aria-label", "Нет полученных свечей. Ожидание реальных котировок WebSocket.");
     else host.setAttribute("aria-label", "Свечной график " + selected.symbol + (selected.otc ? " OTC" : " Forex"));
   }
+  window.addEventListener("binodex:chartlibready", () => {
+    renderChart();
+    requestAnimationFrame(() => { if (tvChart) tvChart.applyOptions({ width: Math.max(320, $("candleChart")?.clientWidth || 900) }); });
+  });
   function renderSentiment() {
     const el=$("sentimentOverview"); if(!el)return;
     const ready=signals.filter(x=>x.count>=55&&x.fresh);
