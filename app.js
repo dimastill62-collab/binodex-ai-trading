@@ -44,6 +44,10 @@
     return {price,time,symbol,otc};
   }
   function storeTick(tick) {
+    if (!symbols.some(item => item.symbol === tick.symbol && item.otc === tick.otc)) {
+      symbols.push({ symbol: tick.symbol, type: tick.otc ? "OTC" : "FOREX", otc: tick.otc });
+      populateAssetSelectors();
+    }
     const k = keyOf(tick.symbol, tick.otc);
     const list = feeds.get(k) || [];
     const previous = list[list.length - 1];
