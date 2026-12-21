@@ -13,9 +13,10 @@
   let selected = {symbol:"USD/JPY",otc:true};
   let signals = [];
   let lastTickAt = 0;
+  let tvChart = null, tvCandleSeries = null, tvChartKey = null, tvResizeObserver = null;
   const keyOf = (s, otc) => s + (otc ? "|OTC" : "|FOREX");
   const currentKey = () => keyOf(selected.symbol, selected.otc);
-  const intervalMs = () => ({ "5s":5000,"10s":10000,"15s":15000,"30s":30000,"45s":45000,"1m":60000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000 }[$("timeframe")?.value || $("feedInterval")?.value || "1m"] || 60000);
+  const intervalMs = () => ({ "5s":5000,"10s":10000,"15s":15000,"30s":30000,"45s":45000,"1m":60000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000 }[$("chartTimeframeSelect")?.value || $("timeframe")?.value || $("feedInterval")?.value || "1m"] || 60000);
   const currentFeed = () => feeds.get(currentKey()) || [];
   const priceFormat = n => n < 10 ? n.toFixed(5) : n < 100 ? n.toFixed(3) : n.toFixed(2);
   const safe = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -378,42 +379,65 @@
     if($("signalCountDown"))$("signalCountDown").textContent=String(down);
     if($("signalCountWait"))$("signalCountWait").textContent=String(wait);
   }
-  function renderChart() {
-    const canvas=$("candleChart"); if(!canvas)return;
-    const list=currentFeed();
-    const bars=candles(list).slice(-90);
-    const ctx=canvas.getContext("2d");
-    const rect=canvas.getBoundingClientRect();
-    const w=Math.max(320,Math.floor(rect.width)), h=320, dpr=Math.min(window.devicePixelRatio||1,2);
-    canvas.width=w*dpr; canvas.height=h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
-    const title=$("chartTitle"); if(title)title.textContent="График · "+selected.symbol+(selected.otc?" OTC":"");
-    if($("chartInstrument"))$("chartInstrument").textContent=selected.symbol+" · "+(selected.otc?"OTC":"FOREX");
-    if($("chartTimeframe"))$("chartTimeframe").textContent=($("timeframe")?.value||$("feedInterval")?.value||"1m")+" · "+bars.length+" свечей";
-    const source=$("chartSourceTag");
-    if(source) {
-      const last=list[list.length-1];
-      const age=last?Math.max(0,Date.now()-last.time):Infinity;
-      const fresh=age<Math.max(15000,intervalMs()*2);
-      source.textContent=fresh?"LIVE WS":(list.length?"STALE DATA":(!selected.otc&&forexMarketClosed()?"FOREX MARKET CLOSED":"WAITING FOR WS"));
+  function ensureTvChart() {
+    const host = $("candleChart");
+    if (!host || !window.LightweightCharts) return false;
+    if (tvChart) return true;
+    tvChart = LightweightCharts.createChart(host, {
+      width: Math.max(320, host.clientWidth || 900), height: 390,
+      layout: { background: { type: "solid", color: "#111820" }, textColor: "#aebbc7", fontFamily: "DM Mono, monospace" },
+      grid: { vertLines: { color: "#202d38" }, horzLines: { color: "#202d38" } },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      rightPriceScale: { borderColor: "#344451", autoScale: true },
+      timeScale: { borderColor: "#344451", timeVisible: true, secondsVisible: true, rightOffset: 6, barSpacing: 9, minBarSpacing: 3 },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
+    });
+    tvCandleSeries = tvChart.addCandlestickSeries({
+      upColor: "#26a69a", downColor: "#ef5350",
+      borderUpColor: "#26a69a", borderDownColor: "#ef5350",
+      wickUpColor: "#26a69a", wickDownColor: "#ef5350",
+      priceLineVisible: true, lastValueVisible: true
+    });
+    tvChart.subscribeCrosshairMove(param => {
+      const p = param && param.seriesData && tvCandleSeries ? param.seriesData.get(tvCandleSeries) : null;
+      if (p && $("terminalChartPrice")) $("terminalChartPrice").textContent = "O " + priceFormat(p.open) + "  H " + priceFormat(p.high) + "  L " + priceFormat(p.low) + "  C " + priceFormat(p.close);
+    });
+    if (typeof ResizeObserver !== "undefined") {
+      tvResizeObserver = new ResizeObserver(entries => {
+        const width = Math.floor(entries[0]?.contentRect?.width || host.clientWidth || 900);
+        if (tvChart && width > 0) tvChart.applyOptions({ width });
+      });
+      tvResizeObserver.observe(host);
     }
-    if(bars.length<2) {
-      ctx.fillStyle="#778797";ctx.font="13px Manrope";ctx.textAlign="center";
-      ctx.fillText(list.length?"Накопление данных — необходимо ещё несколько обновлений":(!selected.otc && forexMarketClosed()?"Forex закрыт на выходные. Переключитесь на OTC для живых котировок.":"Нет рыночных данных. Подключите WS в торговом терминале."),w/2,h/2);
+    return true;
+  }
+  function renderChart() {
+    const host = $("candleChart"); if (!host) return;
+    const list = currentFeed();
+    const bars = candles(list).map(b => ({
+      time: Math.floor(b.time / 1000), open: b.open, high: b.high, low: b.low, close: b.close
+    })).filter((b,i,a) => Number.isFinite(b.time) && (!i || b.time > a[i-1].time));
+    if ($("terminalChartTitle")) $("terminalChartTitle").textContent = selected.symbol + (selected.otc ? " · OTC" : " · FOREX");
+    if ($("chartAssetSelect")) $("chartAssetSelect").value = currentKey();
+    if ($("chartTimeframe")) $("chartTimeframe").textContent = ($("chartTimeframeSelect")?.value || "1m") + " · " + bars.length + " свечей";
+    const source = $("chartSourceTag");
+    const last = list[list.length - 1];
+    const age = last ? Math.max(0, Date.now() - last.time) : Infinity;
+    const fresh = age < Math.max(15000, intervalMs() * 2);
+    if (source) source.textContent = fresh ? "LIVE WS" : (list.length ? "STALE DATA" : (!selected.otc && forexMarketClosed() ? "FOREX MARKET CLOSED" : "WAITING FOR WS"));
+    if ($("terminalChartPrice")) $("terminalChartPrice").textContent = last ? "Цена: " + priceFormat(last.price) : "Цена: —";
+    if (!ensureTvChart()) {
+      host.textContent = "Не удалось загрузить графическую библиотеку. Проверь подключение к интернету.";
       return;
     }
-    let min=Math.min(...bars.map(x=>x.low)),max=Math.max(...bars.map(x=>x.high));
-    const pad=(max-min)*.12 || Math.abs(max)*.0001; min-=pad;max+=pad;
-    const left=12,right=78,top=18,bottom=28,plotW=w-left-right,plotH=h-top-bottom;
-    const y=v=>top+(max-v)/(max-min)*plotH;
-    ctx.strokeStyle="#e4eaf0";ctx.lineWidth=1;ctx.fillStyle="#8492a1";ctx.font="10px DM Mono";
-    for(let i=0;i<=4;i++){const yy=top+plotH*i/4;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(w-right,yy);ctx.stroke();ctx.fillText(priceFormat(max-(max-min)*i/4),w-right+5,yy+3);}
-    const step=plotW/bars.length,cw=Math.max(2,Math.min(10,step*.62));
-    bars.forEach((b,i)=>{
-      const x=left+step*i+step/2,up=b.close>=b.open,color=up?"#279b78":"#d56b73";
-      ctx.strokeStyle=color;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y(b.high));ctx.lineTo(x,y(b.low));ctx.stroke();
-      ctx.fillRect(x-cw/2,y(Math.max(b.open,b.close)),cw,Math.max(1.5,Math.abs(y(b.open)-y(b.close))));
-    });
-    if($("chartPrice"))$("chartPrice").textContent=priceFormat(bars[bars.length-1].close);
+    tvCandleSeries.setData(bars);
+    if (tvChartKey !== currentKey()) {
+      tvChartKey = currentKey();
+      tvChart.timeScale().fitContent();
+    }
+    if (!bars.length) host.setAttribute("aria-label", "Нет полученных свечей. Ожидание реальных котировок WebSocket.");
+    else host.setAttribute("aria-label", "Свечной график " + selected.symbol + (selected.otc ? " OTC" : " Forex"));
   }
   function renderSentiment() {
     const el=$("sentimentOverview"); if(!el)return;
@@ -455,7 +479,8 @@
   $("market")?.addEventListener("change",scan);
   $("marketSearch")?.addEventListener("input",renderMarkets);
   $("marketList")?.addEventListener("click",()=>{const v=$("terminalAsset");if(v)v.value=selected.symbol+"|"+String(selected.otc);updateTerminal();});
-  $("timeframe")?.addEventListener("change",()=>{if($("feedInterval")){$("feedInterval").value=$("timeframe").value;$("feedInterval").dispatchEvent(new Event("change"));}renderChart();scan();});
+  $("chartTimeframeSelect")?.addEventListener("change",()=>{if($("feedInterval")){$("feedInterval").value=$("chartTimeframeSelect").value;$("feedInterval").dispatchEvent(new Event("change"));}renderChart();scan();});
+  $("chartAssetSelect")?.addEventListener("change",e=>{const [symbol,otc]=e.target.value.split("|");selectInstrument(symbol,otc==="true");if($("terminalAsset"))$("terminalAsset").value=e.target.value;updateTerminal();});
   $("chartRefreshBtn")?.addEventListener("click",renderChart);
   $("scanBtn")?.addEventListener("click",scan);
   $("feedSymbol")?.addEventListener("change",()=>{selected.symbol=$("feedSymbol").value;selected.otc=!!$("feedOtc").checked;scan();renderChart();});
@@ -513,6 +538,20 @@
           :hasSignal?(direction==="UP"?"BUY":"SELL")+" · "+a.reason+". Техническая оценка не гарантирует движение цены."
             :"Нет подтверждённого направления. Не выдаю случайный сигнал.";
   }
+  function populateAssetSelectors() {
+    const el = $("chartAssetSelect");
+    if (!el) return;
+    const selectedValue = currentKey();
+    el.replaceChildren();
+    for (const item of symbols) {
+      const option = document.createElement("option");
+      option.value = keyOf(item.symbol, item.otc);
+      option.textContent = item.symbol + (item.otc ? " · OTC" : " · Forex");
+      el.appendChild(option);
+    }
+    el.value = selectedValue;
+  }
+  populateAssetSelectors();
   $("terminalAsset")?.addEventListener("change",e=>{const [symbol,otc]=e.target.value.split("|");selectInstrument(symbol,otc==="true");updateTerminal();});
   $("terminalExpiry")?.addEventListener("change",e=>{requestedSignal=null;if($("feedInterval")){$("feedInterval").value=e.target.value;$("feedInterval").dispatchEvent(new Event("change"));}updateTerminal();});
   $("getSignalBtn")?.addEventListener("click",()=>{
