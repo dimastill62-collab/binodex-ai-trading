@@ -20,6 +20,8 @@ app.use(express.static(path.join(__dirname), { extensions: ["html"] }));
 const server = http.createServer(app);
 const clients = new Set();
 const subscriptions = new Map();
+const marketHistory = new Map();
+const MAX_HISTORY_PER_MARKET = 2500;
 // Keep the most recently requested market set across browser tab disconnects.
 // Start with a baseline market basket so the upstream feed is warm before any browser connects.
 const DEFAULT_SYMBOLS = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
@@ -189,6 +191,7 @@ function connectUpstream() {
       const encoded = packet.slice("42/graphic,".length);
       try {
         const event = JSON.parse(encoded);
+        rememberMarketEvent(event);
         const eventText = JSON.stringify(event);
         if (/price|close|last|rate|tick|candle/i.test(eventText)) {
           tickFrameCount += 1;
@@ -232,6 +235,42 @@ function connectUpstream() {
     broadcast({ ...status(), closeCode: code, reason: reason.toString() });
     scheduleReconnect();
   });
+}
+
+function rememberMarketEvent(event) {
+  let value = Array.isArray(event) ? event[1] : event;
+  if (typeof value === "string") {
+    try { value = JSON.parse(value); } catch { return; }
+  }
+  const item = value && value.data && typeof value.data === "object" ? value.data : value;
+  if (!item || typeof item !== "object") return;
+  const rawSymbol = String(item.symbol || item.asset || "").trim().toUpperCase();
+  const price = Number(item.price ?? item.close ?? item.last ?? item.rate ?? item.value);
+  const rawTime = Number(item.timestamp ?? item.time ?? item.ts ?? Date.now());
+  if (!rawSymbol || !Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return;
+  const otc = /-OTC$/.test(rawSymbol);
+  const symbol = rawSymbol.replace(/-OTC$/, "");
+  if (!SYMBOL_PATTERN.test(symbol)) return;
+  const timestamp = rawTime < 1e12 ? rawTime * 1000 : rawTime;
+  const key = symbol + "|" + otc;
+  const list = marketHistory.get(key) || [];
+  const previous = list[list.length - 1];
+  const saved = { ...item, symbol: rawSymbol, timestamp: rawTime, price };
+  if (previous && timestamp < previous.timestampMs) return;
+  if (previous && timestamp === previous.timestampMs) list[list.length - 1] = { ...saved, timestampMs: timestamp };
+  else list.push({ ...saved, timestampMs: timestamp });
+  if (list.length > MAX_HISTORY_PER_MARKET) list.splice(0, list.length - MAX_HISTORY_PER_MARKET);
+  marketHistory.set(key, list);
+}
+
+function sendMarketHistory(client, subscription) {
+  const sub = validSubscription(subscription);
+  if (!sub) return;
+  const key = sub.symbol + "|" + sub.otc;
+  const history = marketHistory.get(key) || [];
+  if (!history.length) return;
+  const events = history.slice(-1000).map(({ timestampMs, ...tick }) => ["graphic", tick]);
+  sendJson(client, { type: "upstream-history", symbol: sub.symbol, otc: sub.otc, events, receivedAt: Date.now() });
 }
 
 function validSubscription(message) {
@@ -405,6 +444,7 @@ wss.on("connection", (client, request) => {
       console.log("[WS] subscription requested", sub);
       if (!upstream || upstream.readyState === WebSocket.CLOSED) connectUpstream();
       else if (upstreamState === "connected") sendUpstreamSubscription(sub);
+      sendMarketHistory(client, sub);
       sendJson(client, { type: "subscription", ...sub, accepted: true });
       return;
     }
@@ -421,6 +461,7 @@ wss.on("connection", (client, request) => {
       console.log("[WS] multi-subscription requested", list);
       if (!upstream || upstream.readyState === WebSocket.CLOSED) connectUpstream();
       else if (upstreamState === "connected") list.forEach(sendUpstreamSubscription);
+      sendMarketHistory(client, validSubscription(message.selected) || list[0]);
       sendJson(client, { type: "subscription", accepted: true, count: list.length });
       return;
     }
