@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261222-signals1">
+  <link rel="stylesheet" href="styles.css?v=20261222-tradeterminal1">
   <title>BinoDex Signals</title>
 </head>
 <body class="signals-page">
@@ -55,7 +55,7 @@
       <div class="terminal-tabs" role="tablist" aria-label="Инструменты анализа">
         <button type="button" class="terminal-tab active" data-tab="chart">График</button><button type="button" class="terminal-tab" data-tab="signal">Сигнал</button><button type="button" class="terminal-tab" data-tab="indicators">Индикаторы</button><button type="button" class="terminal-tab" data-tab="forecast">Прогноз</button><button type="button" class="terminal-tab" data-tab="calendar">Календарь</button><button type="button" class="terminal-tab" data-tab="journal">Статистика</button>
       </div>
-      <div class="terminal-tab-content active" data-pane="chart"><div class="terminal-chart-meta"><b id="terminalChartTitle">USD/JPY · OTC</b><span id="terminalChartPrice">Цена: —</span></div><div class="tv-chart-toolbar"><label>ИНСТРУМЕНТ<select id="chartAssetSelect"></select></label><label>ТАЙМФРЕЙМ<select id="chartTimeframeSelect"><option value="5s">5 сек</option><option value="10s">10 сек</option><option value="15s">15 сек</option><option value="30s">30 сек</option><option value="45s">45 сек</option><option value="1m" selected>1 мин</option><option value="5m">5 мин</option><option value="15m">15 мин</option></select></label><span class="tv-chart-status" id="chartSourceTag">WAITING FOR WS</span></div><div id="candleChart" role="img" aria-label="Свечной график котировок BinoDex"></div><div class="tv-chart-footer"><span>Свечи построены по реальным тикам WebSocket</span><span id="chartTimeframe">1m · 0 свечей</span></div></div>
+      <div class="terminal-tab-content active" data-pane="chart"><div class="terminal-chart-meta"><b id="terminalChartTitle">USD/JPY · OTC</b><span id="terminalChartPrice">Цена: —</span></div><div class="tv-chart-toolbar"><label>ИНСТРУМЕНТ<select id="chartAssetSelect"></select></label><label>ТАЙМФРЕЙМ<select id="chartTimeframeSelect"><option value="5s">5 сек</option><option value="10s">10 сек</option><option value="15s">15 сек</option><option value="30s">30 сек</option><option value="45s">45 сек</option><option value="1m" selected>1 мин</option><option value="5m">5 мин</option><option value="15m">15 мин</option></select></label><span class="tv-chart-status" id="chartSourceTag">WAITING FOR WS</span></div><div class="trade-terminal-layout"><div class="trade-chart-main"><div id="candleChart" role="img" aria-label="Свечной график котировок BinoDex"></div><div class="tv-chart-footer"><span>Свечи построены по реальным тикам WebSocket</span><span id="chartTimeframe">1m · 0 свечей</span></div></div><aside class="trade-order-panel" aria-label="Панель торгового терминала"><div class="order-panel-top"><span class="order-panel-title">TRADE TERMINAL</span><span class="order-demo-chip">SIGNAL MODE</span></div><div class="order-asset"><span>ВЫБРАННЫЙ АКТИВ</span><b id="orderAssetName">USD/JPY · OTC</b></div><div class="order-fields"><label>СУММА (УСЛОВНАЯ)<div class="order-input-wrap"><span>$</span><input id="orderAmount" type="number" min="1" max="10000" step="1" value="10" inputmode="decimal"></div></label><label>ЭКСПИРАЦИЯ<select id="orderExpiry"><option value="5s">5 секунд</option><option value="10s">10 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="45s">45 секунд</option><option value="1m" selected>1 минута</option><option value="5m">5 минут</option></select></label></div><div class="order-direction-label">НАПРАВЛЕНИЕ ДЛЯ АНАЛИЗА</div><div class="order-direction-buttons"><button type="button" class="order-direction order-buy" data-terminal-direction="UP"><span>▲</span><b>BUY</b><small>ВВЕРХ</small></button><button type="button" class="order-direction order-sell" data-terminal-direction="DOWN"><span>▼</span><b>SELL</b><small>ВНИЗ</small></button></div><div class="order-status" id="orderStatus">Выбери направление, чтобы запросить анализ.</div><div class="order-safety-note"><b>READ ONLY</b><span>Кнопки запускают технический анализ. Сделки брокеру не отправляются; подключение торгового API отсутствует.</span></div></aside></div></div>
       <div class="terminal-tab-content" data-pane="signal"><div id="terminalSignalDetails" class="terminal-details">Нажми «Получить сигнал» после накопления котировок.</div><div class="signal-audit"><div class="audit-head"><b>Проверка сигналов</b><span>FORWARD TEST</span></div><div class="audit-stats" id="auditStats"><div><small>ПРОВЕРЕНО</small><b>0</b></div><div><small>ТОЧНОСТЬ</small><b>—</b></div><div><small>W / L</small><b>0 / 0</b></div></div><div class="audit-list" id="auditList">Первые результаты появятся после завершения экспирации.</div><small class="audit-note">Оценка по следующим реальным котировкам после экспирации. Не гарантия будущего результата.</small></div></div>
       <div class="terminal-tab-content" data-pane="indicators"><div class="terminal-metrics" id="terminalIndicators"><div>EMA 9/21 <b>—</b></div><div>RSI 14 <b>—</b></div><div>Импульс <b>—</b></div><div>ATR <b>—</b></div></div></div>
       <div class="terminal-tab-content" data-pane="forecast"><div class="terminal-details" id="terminalForecast">Прогноз будет доступен после накопления истории. Это техническая оценка, не гарантия результата.</div></div>
@@ -104,5 +104,27 @@
       });
     }
   </script>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const asset = $("terminalAsset"), expiry = $("terminalExpiry"), orderAsset = $("orderAssetName"), orderExpiry = $("orderExpiry"), status = $("orderStatus");
+  if (!asset || !orderExpiry) return;
+  const syncAsset = () => { const option = asset.options[asset.selectedIndex]; orderAsset.textContent = option ? option.textContent : "—"; };
+  asset.addEventListener("change", syncAsset); syncAsset();
+  orderExpiry.addEventListener("change", () => { expiry.value = orderExpiry.value; expiry.dispatchEvent(new Event("change", {bubbles:true})); });
+  expiry.addEventListener("change", () => { orderExpiry.value = expiry.value; });
+  document.querySelectorAll("[data-terminal-direction]").forEach(button => button.addEventListener("click", () => {
+    const direction = button.dataset.terminalDirection;
+    orderExpiry.value = expiry.value;
+    document.querySelectorAll("[data-terminal-direction]").forEach(b => b.classList.toggle("selected", b === button));
+    status.textContent = "Запрошен анализ направления " + (direction === "UP" ? "BUY / ВВЕРХ" : "SELL / ВНИЗ") + ". Итог определит алгоритм по котировкам.";
+    const signalButton = $("getSignalBtn"); if (signalButton) signalButton.click();
+    const tab = document.querySelector('[data-tab="signal"]'); if (tab) tab.click();
+  }));
+  document.addEventListener("binodex:signal", event => { if (event.detail && event.detail.direction) status.textContent = "Результат анализа: " + event.detail.direction + ". Ордер не отправлялся."; });
+})();
+</script>
+
 </body>
 </html>
