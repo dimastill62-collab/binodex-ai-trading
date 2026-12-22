@@ -29,7 +29,7 @@
   let openTrade = null;
   let lastSignalAt = 0;
   let tickCount = 0;
-  let lastTickAt = 0;
+  const lastTickAtByMarket = new Map();
   let sessionConfig = null;
 
   function money(value) { return Number(value).toFixed(2); }
@@ -132,17 +132,29 @@
     }
     if (openTrade) { setFeedback("Вход пропущен: предыдущая виртуальная сделка ещё открыта."); return; }
     const market = selectedMarket();
-    if (signal.symbol !== market.symbol || signal.otc !== market.otc) return;
+    if (signal.symbol !== market.symbol || signal.otc !== market.otc) {
+      setFeedback("Вход пропущен: сигнал получен по " + signal.symbol + (signal.otc ? " OTC" : " Forex") +
+        ", а в автотрейдере выбран " + market.symbol + (market.otc ? " OTC" : " Forex") +
+        ". Выбери тот же актив в обоих разделах.", true);
+      return;
+    }
     if (!Number.isFinite(signal.price) || signal.price <= 0 || Date.now() - signal.requestedAt > 15000 || signal.requestedAt > Date.now() + 1000) {
       setFeedback("Вход пропущен: цена сигнала отсутствует или устарела.", true);
       return;
     }
     if (signal.requestedAt === lastSignalAt) return;
-    lastSignalAt = signal.requestedAt;
-    if (!lastTickAt || Date.now() - lastTickAt > 20000) {
-      setFeedback("Вход заблокирован: поток WS не обновлялся более 20 секунд. Дождись восстановления котировок.", true);
+    if (Number.isFinite(signal.expiresAt) && Date.now() >= signal.expiresAt) {
+      setFeedback("Вход пропущен: срок действия сигнала уже истёк. Запроси новый сигнал.", true);
       return;
     }
+    const marketKey = market.symbol + "|" + market.otc;
+    const marketTickAt = lastTickAtByMarket.get(marketKey) || 0;
+    if (!marketTickAt || Date.now() - marketTickAt > 20000) {
+      setFeedback("Вход заблокирован: по выбранному активу нет свежего WS-тиka за последние 20 секунд.", true);
+      return;
+    }
+    if (signal.requestedAt === lastSignalAt) return;
+    lastSignalAt = signal.requestedAt;
     const amount = sessionConfig?.amount ?? Number($("autoAmount").value);
     const maxTrades = sessionConfig?.maxTrades ?? Number($("autoMaxTrades").value);
     const minStrength = sessionConfig?.minStrength ?? Number($("autoMinStrength").value);
@@ -171,7 +183,7 @@
     const tick = parseTick(event.detail);
     if (!tick) return;
     tickCount += 1;
-    lastTickAt = Date.now();
+    lastTickAtByMarket.set(tick.symbol + "|" + tick.otc, Date.now());
     if (openTrade) settle(tick);
     else render();
   });
