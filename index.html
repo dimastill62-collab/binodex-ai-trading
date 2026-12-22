@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261222-autosignal1">
+  <link rel="stylesheet" href="styles.css?v=20261222-signals1">
   <title>BinoDex Signals</title>
 </head>
 <body class="signals-page">
@@ -39,7 +39,7 @@
     </header>
 
     <section class="signals-intro">
-      <div><div class="eyebrow">LIVE MARKET INTELLIGENCE</div><h1>Рыночные сигналы</h1><p>Анализ котировок BinoDex в реальном времени. Сигналы и локальная симуляция сделок; подключение торгового аккаунта и отправка ордеров брокеру отключены.</p><div class="telegram-launch-note" id="telegramLaunchNote" hidden>Работает внутри Telegram · безопасная авторизация · адаптировано для телефона</div></div>
+      <div><div class="eyebrow">LIVE MARKET INTELLIGENCE</div><h1>Рыночные сигналы</h1><p>Анализ котировок BinoDex в реальном времени. Терминал показывает технические сигналы и статистику; торговые ордера не отправляются.</p><div class="telegram-launch-note" id="telegramLaunchNote" hidden>Работает внутри Telegram · безопасная авторизация · адаптировано для телефона</div></div>
       <div class="signals-orbit"><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit-core">BD</div><b class="orbit-tag">SIGNAL ENGINE</b></div>
     </section>
 
@@ -70,26 +70,7 @@
     </section>
 
 
-    <section class="panel auto-trader-panel" id="autoTrader">
-      <div class="panel-head"><div><div class="eyebrow">03 / AUTOMATION CONTROL</div><h2>Автотрейдер · симулятор</h2><p class="section-intro">Автовход по зафиксированным сигналам в локальном виртуальном счёте. Брокеру ордера не отправляются.</p></div><span class="tag" id="autoTraderState">СИМУЛЯТОР ОСТАНОВЛЕН</span></div>
-      <div class="auto-trader-notice"><b>Локальный paper trading · без брокерских ордеров</b><span>Симулятор использует живые котировки WS и зафиксированные сигналы. Виртуальный баланс не связан с балансом BinoDex и сбрасывается при перезагрузке страницы; расчётная выплата в модели — 80% от ставки при выигрыше.</span></div>
-      <div class="auto-trader-grid">
-        <label>АКТИВ<select id="autoAsset"><option value="USD/JPY|true">USD/JPY · OTC</option><option value="USD/CAD|true">USD/CAD · OTC</option><option value="EUR/USD|true">EUR/USD · OTC</option><option value="GBP/USD|true">GBP/USD · OTC</option><option value="EUR/JPY|true">EUR/JPY · OTC</option><option value="AUD/USD|true">AUD/USD · OTC</option><option value="GBP/JPY|true">GBP/JPY · OTC</option><option value="EUR/GBP|true">EUR/GBP · OTC</option><option value="USD/CHF|true">USD/CHF · OTC</option><option value="NZD/USD|true">NZD/USD · OTC</option><option value="USD/JPY|false">USD/JPY · Forex</option><option value="EUR/USD|false">EUR/USD · Forex</option><option value="GBP/USD|false">GBP/USD · Forex</option></select></label>
-        <label>ЭКСПИРАЦИЯ<select id="autoExpiry"><option value="5">5 секунд</option><option value="10">10 секунд</option><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="45">45 секунд</option><option value="60" selected>1 минута</option><option value="300">5 минут</option></select></label>
-        <label>СУММА СДЕЛКИ ($)<input id="autoAmount" type="number" min="1" max="10000" step="0.5" value="1"></label>
-        <label>МАКС. СДЕЛОК ЗА СЕССИЮ<input id="autoMaxTrades" type="number" min="1" max="100" step="1" value="5"></label>
-        <label>ЛИМИТ УБЫТКА ЗА СЕССИЮ ($)<input id="autoLossLimit" type="number" min="1" max="100000" step="1" value="10"></label>
-        <label>МИНИМАЛЬНАЯ СИЛА СИГНАЛА (%)<input id="autoMinStrength" type="number" min="50" max="100" step="1" value="80"></label>
-      </div>
-      <div class="auto-trader-options">
-        <label><input id="autoConfirmOnly" type="checkbox" checked> Только подтверждённые сигналы</label>
-        <label><input id="autoStopAfterLoss" type="checkbox" checked> Остановить после достижения лимита убытка</label>
-      </div>
-      <div class="auto-trader-actions"><button class="primary-btn" id="autoValidateBtn" type="button">Проверить настройки</button><button class="soft-btn" id="autoStartBtn" type="button">Запустить симулятор</button></div>
-      <div class="auto-trader-feedback" id="autoTraderFeedback" role="status" aria-live="polite">Проверь параметры и запусти симулятор. После запуска входы выполняются автоматически при появлении подтверждённого сигнала. Реальные и брокерские демо-ордера не отправляются.</div>
-      <div class="auto-trader-foot"><span>РЕЖИМ: MARKET DATA ONLY</span><span>ORDER EXECUTION: DISABLED</span></div>
-    </section>
-\n    <section class="panel feed-panel signals-feed" id="marketFeedPanel">
+    \n    <section class="panel feed-panel signals-feed" id="marketFeedPanel">
       <div class="panel-head"><div><div class="eyebrow">01 / LIVE DATA</div><h2>Рыночный поток</h2></div><span class="tag" id="feedState">DISCONNECTED</span></div>
       <p class="section-intro">Котировки поступают через серверный WebSocket-шлюз. Подключение запускается автоматически; при обрыве включается повторное соединение.</p>
       <div class="feed-controls">
@@ -108,14 +89,14 @@
       <div class="panel-head signals-scanner-head"><div><div class="eyebrow">02 / SIGNAL SCANNER</div><h2>Список сигналов</h2><p class="section-intro">UP — движение вверх · DOWN — движение вниз · WAIT — недостаточно подтверждений или нет свежих котировок.</p></div><div class="scanner-actions"><label class="market-search">ПОИСК<input id="marketSearch" type="search" placeholder="Например EUR/USD" autocomplete="off"></label><label class="market-filter">РЫНОК<select id="market"><option value="all">Все рынки</option><option value="otc">OTC</option><option value="forex">Forex</option></select></label><button class="soft-btn" id="scanBtn" type="button">↻ Обновить</button></div></div>
       <div class="signal-legend"><span><i class="legend-up"></i> UP</span><span><i class="legend-down"></i> DOWN</span><span><i class="legend-wait"></i> WAIT</span><span class="signal-rule">Нужно 55 тиков · 26 индикаторов · СИЛА — согласованность, не вероятность выигрыша</span></div>
       <div class="market-list" id="marketList" aria-live="polite"><div class="empty-state"><b>Подключаем рыночные данные…</b><p>Сигналы появятся после получения и проверки котировок.</p></div></div>
-      <p class="signal-disclaimer">Сигналы формируются по техническим индикаторам и не гарантируют точность или прибыль. При устаревших котировках направление автоматически переключается на WAIT. Симулятор не отправляет ордера брокеру и не подключается к торговому аккаунту.</p>
+      <p class="signal-disclaimer">Сигналы формируются по техническим индикаторам и не гарантируют точность или прибыль. При устаревших котировках направление автоматически переключается на WAIT. Терминал работает в режиме анализа: брокерские ордера не отправляются.</p>
     </section>
-    <footer class="signals-footer"><span>BINO<span>DEX</span> SIGNALS</span><span>MARKET DATA · PAPER SIMULATOR · NO BROKER ORDERS</span></footer>
+    <footer class="signals-footer"><span>BINO<span>DEX</span> SIGNALS</span><span>MARKET DATA · SIGNALS ONLY · READ ONLY</span></footer>
   </main>
   <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js" onerror="this.onerror=null;const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js';s.onload=()=>window.dispatchEvent(new Event('binodex:chartlibready'));document.head.appendChild(s)"></script>
-  <script src="app.js?v=20261222-autosignal1"></script>
-  <script src="market-feed.js?v=20261222-autosignal1"></script>
-  <script src="telegram-miniapp.js?v=20261222-autosignal1"></script>\n  <script src="auto-trader.js?v=20261222-autosignal1"></script>
+  <script src="app.js?v=20261222-signals1"></script>
+  <script src="market-feed.js?v=20261222-signals1"></script>
+  <script src="telegram-miniapp.js?v=20261222-signals1"></script>\n
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
