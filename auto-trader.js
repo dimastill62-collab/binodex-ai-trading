@@ -30,6 +30,7 @@
   let lastSignalAt = 0;
   let tickCount = 0;
   let lastTickAt = 0;
+  let sessionConfig = null;
 
   function money(value) { return Number(value).toFixed(2); }
   function selectedMarket() {
@@ -114,8 +115,8 @@
       }
     }
     render();
-    const lossLimit = Number($("autoLossLimit").value);
-    if ($("autoStopAfterLoss").checked && lossTotal >= lossLimit) {
+    const lossLimit = sessionConfig?.lossLimit ?? Number($("autoLossLimit").value);
+    if ((sessionConfig?.stopAfterLoss ?? $("autoStopAfterLoss").checked) && lossTotal >= lossLimit) {
       stopForRisk("Достигнут лимит виртуального убытка $" + money(lossLimit) + ". Симулятор остановлен.");
     } else if (totalTrades >= Number($("autoMaxTrades").value)) {
       running = false;
@@ -138,15 +139,20 @@
     }
     if (signal.requestedAt === lastSignalAt) return;
     lastSignalAt = signal.requestedAt;
-    const amount = Number($("autoAmount").value);
-    const maxTrades = Number($("autoMaxTrades").value);
-    const minStrength = Number($("autoMinStrength").value);
+    if (!lastTickAt || Date.now() - lastTickAt > 20000) {
+      setFeedback("Вход заблокирован: поток WS не обновлялся более 20 секунд. Дождись восстановления котировок.", true);
+      return;
+    }
+    const amount = sessionConfig?.amount ?? Number($("autoAmount").value);
+    const maxTrades = sessionConfig?.maxTrades ?? Number($("autoMaxTrades").value);
+    const minStrength = sessionConfig?.minStrength ?? Number($("autoMinStrength").value);
     const strength = Number(signal.strength || 0);
     if (totalTrades >= maxTrades) { stopForRisk("Достигнут лимит виртуальных сделок за сессию. Симулятор остановлен."); return; }
     if (strength < minStrength) { setFeedback("Вход пропущен: сила сигнала " + strength + "% ниже порога " + minStrength + "%."); return; }
     if ($("autoConfirmOnly").checked && !["UP", "DOWN"].includes(signal.direction)) return;
     if (amount > balance) { stopForRisk("Недостаточно виртуального баланса для следующей ставки."); return; }
-    const expiryMs = Number($("autoExpiry").value) * 1000;
+    const expirySeconds = sessionConfig?.expiry ?? Number($("autoExpiry").value);
+    const expiryMs = expirySeconds * 1000;
     balance -= amount;
     totalTrades += 1;
     openTrade = {
@@ -156,7 +162,7 @@
     };
     setFeedback("Виртуальная сделка открыта: " + signal.symbol + (signal.otc ? " OTC" : " Forex") +
       " · " + (signal.direction === "UP" ? "BUY" : "SELL") + " · ставка $" + money(amount) +
-      " · вход " + signal.price + " · экспирация " + Number($("autoExpiry").value) +
+      " · вход " + signal.price + " · экспирация " + expirySeconds +
       " сек. Брокеру ордер не отправлялся.");
     render();
   }
@@ -184,11 +190,19 @@
     if (running) {
       running = false;
       render();
-      setFeedback("Симулятор остановлен. Уже открытая виртуальная сделка останется открытой до следующей подходящей котировки.");
+      setFeedback("Симулятор остановлен. Уже открытая виртуальная сделка останется открытой до первой подходящей котировки после экспирации.");
       return;
     }
     if (!validate()) return;
     if (openTrade) { setFeedback("Сначала дождись закрытия открытой виртуальной сделки.", true); return; }
+    sessionConfig = {
+      amount: Number($("autoAmount").value),
+      maxTrades: Number($("autoMaxTrades").value),
+      lossLimit: Number($("autoLossLimit").value),
+      minStrength: Number($("autoMinStrength").value),
+      expiry: Number($("autoExpiry").value),
+      stopAfterLoss: $("autoStopAfterLoss").checked
+    };
     running = true;
     totalTrades = 0; wins = 0; losses = 0; draws = 0; lossTotal = 0;
     balance = INITIAL_BALANCE;
@@ -198,7 +212,7 @@
   });
   formIds.forEach(id => $(id)?.addEventListener("change", () => {
     feedback.className = "auto-trader-feedback";
-    feedback.textContent = "Настройки изменены. Нажми «Проверить настройки» повторно.";
+    feedback.textContent = running ? "Настройки изменены, но текущая сессия использует зафиксированные параметры. Новые значения применятся после перезапуска." : "Настройки изменены. Нажми «Проверить настройки» повторно.";
   }));
   render();
 })();
