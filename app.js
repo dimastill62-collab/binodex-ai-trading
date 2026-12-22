@@ -240,9 +240,11 @@
     });
     const upGroups=groups.filter(x=>x.direction==="UP").length;
     const downGroups=groups.filter(x=>x.direction==="DOWN").length;
-    let direction="WAIT",reason="26 индикаторов не дали достаточного согласия минимум в 4 группах";
-    if(buy>=18&&sell<=3&&upGroups>=4){direction="UP";reason="Не менее 18 из 26 голосов и 4 из 5 групп подтверждают рост";}
-    else if(sell>=18&&buy<=3&&downGroups>=4){direction="DOWN";reason="Не менее 18 из 26 голосов и 4 из 5 групп подтверждают снижение";}
+    let direction="WAIT",reason="Недостаточно согласия: нужно 15 из 26 показаний, не более 6 противоположных и 3 из 5 групп";
+    // The 26 readings are correlated technical features, not 26 independent probabilities.
+    // Use a balanced consensus threshold so valid trends are not hidden by an overly strict gate.
+    if(buy>=15&&sell<=6&&upGroups>=3){direction="UP";reason="15+ из 26 технических показаний и 3 из 5 групп подтверждают рост";}
+    else if(sell>=15&&buy<=6&&downGroups>=3){direction="DOWN";reason="15+ из 26 технических показаний и 3 из 5 групп подтверждают снижение";}
     const strength=direction==="WAIT"?0:Math.round(Math.max(buy,sell)/26*100);
     return {direction,buy,sell,votes:Math.max(buy,sell),voteStrength:strength,reason,rsi:r,atr,mean,sd,roc:roc10,e9,e21,prices:p,indicators,groups,upGroups,downGroups};
   }
