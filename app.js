@@ -653,6 +653,56 @@
     $("terminalResult")?.classList.add("terminal-flash");
     setTimeout(()=>$("terminalResult")?.classList.remove("terminal-flash"),450);
   });
+  // Trade Terminal controls: BUY/SELL request a read-only directional check, never a broker order.
+  function requestDirectionalCheck(direction) {
+    const amount = Number($("orderAmount")?.value || 10);
+    const status = $("orderStatus");
+    if (!Number.isFinite(amount) || amount < 1 || amount > 10000) {
+      if (status) status.textContent = "Укажи условную сумму от 1 до 10 000.";
+      $("orderAmount")?.focus();
+      return;
+    }
+    const expiry = $("orderExpiry")?.value || $("terminalExpiry")?.value || "1m";
+    if ($("terminalExpiry")) $("terminalExpiry").value = expiry;
+    if ($("orderExpiry")) $("orderExpiry").value = expiry;
+    const list = currentFeed();
+    const analysis = analyzeStable(currentKey(), list);
+    const last = list[list.length - 1];
+    const fresh = !!last && Date.now() - last.time <= Math.max(15000, intervalMs() * 2);
+    const expected = direction === "UP" ? "BUY" : "SELL";
+    const matches = fresh && analysis.direction === direction;
+    if (status) {
+      status.textContent = !fresh
+        ? "Нет свежих котировок. Направление не подтверждено."
+        : matches
+          ? expected + " подтверждён анализом · " + analysis.voteStrength + "/100 · условная сумма $" + amount
+          : "Анализ не подтвердил " + expected + ". Результат: " + (analysis.direction === "WAIT" ? "WAIT" : analysis.direction === "UP" ? "BUY" : "SELL") + ".";
+    }
+    const signalButton = $("getSignalBtn");
+    if (signalButton) signalButton.click();
+    document.querySelectorAll("[data-terminal-direction]").forEach(button => {
+      button.classList.toggle("selected", button.dataset.terminalDirection === direction);
+      button.setAttribute("aria-pressed", String(button.dataset.terminalDirection === direction));
+    });
+  }
+  document.querySelectorAll("[data-terminal-direction]").forEach(button => {
+    button.addEventListener("click", () => requestDirectionalCheck(button.dataset.terminalDirection));
+  });
+  $("orderExpiry")?.addEventListener("change", event => {
+    if ($("terminalExpiry")) $("terminalExpiry").value = event.target.value;
+    requestedSignal = null;
+    updateTerminal();
+  });
+  $("terminalExpiry")?.addEventListener("change", event => {
+    if ($("orderExpiry")) $("orderExpiry").value = event.target.value;
+  });
+  $("terminalAsset")?.addEventListener("change", () => {
+    if ($("orderAssetName")) $("orderAssetName").textContent = selected.symbol + (selected.otc ? " · OTC" : " · FOREX");
+  });
+  $("orderAmount")?.addEventListener("input", () => {
+    const amount = Number($("orderAmount").value);
+    if ($("orderStatus") && amount >= 1 && amount <= 10000) $("orderStatus").textContent = "Условная сумма $" + amount + " · режим анализа";
+  });
   document.querySelectorAll(".terminal-tab").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll(".terminal-tab").forEach(x=>x.classList.toggle("active",x===btn));document.querySelectorAll(".terminal-tab-content").forEach(x=>x.classList.toggle("active",x.dataset.pane===btn.dataset.tab));if(btn.dataset.tab==="chart")renderChart();if(btn.dataset.tab==="calendar")loadTerminalCalendar();if(btn.dataset.tab==="journal")renderJournal();}));
   async function loadTerminalCalendar(){const el=$("terminalCalendar");if(!el||el.dataset.loaded)return;el.textContent="Загружаю календарь…";try{const r=await fetch("https://binodex-ai-trading-server.onrender.com/api/calendar");const d=await r.json();el.dataset.loaded="1";el.innerHTML=(d.events||[]).slice(0,8).map(x=>'<div class="terminal-event"><b>'+safe(x.title)+'</b><small>'+safe(x.currency)+' · '+safe(x.impact)+' · '+safe(x.date||"")+'</small></div>').join("")||"Нет доступных событий календаря.";}catch{el.textContent="Экономический календарь временно недоступен.";}}
   renderAudit();scan();updateLiveStatus();renderChart();updateTerminal();
