@@ -1,9 +1,8 @@
-const CACHE="binodex-telegram-miniapp-autosignal1";
-const VERSION="?v=20261222-autosignal1";
+const CACHE="binodex-telegram-miniapp-signals1";
+const VERSION="?v=20261222-signals1";
 const CORE=[
   "./","./index.html","./styles.css"+VERSION,"./app.js"+VERSION,
-  "./market-feed.js"+VERSION,"./telegram-miniapp.js"+VERSION,
-  "./auto-trader.js"+VERSION,"./manifest.webmanifest","./icon.svg"
+  "./market-feed.js"+VERSION,"./telegram-miniapp.js"+VERSION,"./manifest.webmanifest","./icon.svg"
 ];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
