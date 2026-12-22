@@ -7,7 +7,7 @@ BinoDex market analysis and a local paper-trading simulator, available as a webs
 - UP / DOWN / WAIT technical signals with stale-data protection.
 - Responsive Telegram Mini App layout and Telegram WebApp lifecycle integration.
 - Server-side validation of Telegram `initData` using the bot token and a 24-hour freshness limit.
-- Local paper-trading simulator: uses fresh WS ticks and immutable signal snapshots, with virtual balance, expiry settlement, per-session trade/loss caps, and a stop control.
+- Local paper-trading simulator: uses fresh WS ticks and immutable signal snapshots, with virtual balance, expiry settlement, per-session trade/loss caps, frozen session settings, a stale-feed entry block (20 seconds), and a stop control.
 - The simulator is not connected to the BinoDex account: it does not send broker demo or real orders. Its 80% payout is a model assumption shown for simulation only; the virtual balance resets on page reload.
 
 ## Run
