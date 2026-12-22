@@ -1,5 +1,5 @@
-const CACHE="binodex-telegram-miniapp-feedguard1";
-const VERSION="?v=20261222-feedguard1";
+const CACHE="binodex-telegram-miniapp-autosignal1";
+const VERSION="?v=20261222-autosignal1";
 const CORE=[
   "./","./index.html","./styles.css"+VERSION,"./app.js"+VERSION,
   "./market-feed.js"+VERSION,"./telegram-miniapp.js"+VERSION,
