@@ -56,10 +56,10 @@
   if (openButton) openButton.hidden = true;
 
   async function authenticateTelegramSession(rawInitData) {
-    const origins = [...new Set([
-      window.location.origin,
-      "https://binodex-ai-trading-server.onrender.com"
-    ])];
+    // The Mini App is a static site. Its fallback serves index.html with HTTP 200
+    // for unknown /api routes, so never probe window.location.origin here.
+    // Authenticate against the dedicated Node backend directly.
+    const origins = ["https://binodex-ai-trading-server.onrender.com"];
     let lastError = null;
     for (const origin of origins) {
       try {
@@ -69,8 +69,16 @@
           cache: "no-store",
           body: JSON.stringify({ initData: rawInitData })
         });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.message || "HTTP " + response.status);
+        const contentType = response.headers.get("content-type") || "";
+        const result = contentType.includes("application/json")
+          ? await response.json()
+          : null;
+        if (!response.ok) {
+          throw new Error(result?.message || "Сервис авторизации вернул HTTP " + response.status);
+        }
+        if (!result || result.ok !== true || !result.user) {
+          throw new Error("Сервис авторизации вернул некорректный ответ. Проверь backend BinoDex.");
+        }
         return result;
       } catch (error) {
         lastError = error;
