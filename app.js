@@ -16,7 +16,7 @@
   let tvChart = null, tvCandleSeries = null, tvChartKey = null, tvResizeObserver = null;
   const keyOf = (s, otc) => s + (otc ? "|OTC" : "|FOREX");
   const currentKey = () => keyOf(selected.symbol, selected.otc);
-  const intervalMs = () => ({ "5s":5000,"10s":10000,"15s":15000,"30s":30000,"45s":45000,"1m":60000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000 }[$("chartTimeframeSelect")?.value || $("timeframe")?.value || $("feedInterval")?.value || "1m"] || 60000);
+  const intervalMs = () => ({ "5s":5000,"10s":10000,"15s":15000,"30s":30000,"45s":45000,"1m":60000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000 }[$("feedInterval")?.value || $("chartTimeframeSelect")?.value || $("timeframe")?.value || "1m"] || 60000);
   const currentFeed = () => feeds.get(currentKey()) || [];
   const priceFormat = n => n < 10 ? n.toFixed(5) : n < 100 ? n.toFixed(3) : n.toFixed(2);
   const safe = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
