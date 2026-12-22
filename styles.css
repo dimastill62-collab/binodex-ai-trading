@@ -529,3 +529,6 @@ html.telegram-miniapp .audit-row {
 .order-signal-card b{font:800 25px Manrope;color:#dceaff}
 .order-signal-card b.up{color:#52dfa5}.order-signal-card b.down{color:#ff8795}.order-signal-card b.wait{color:#9fb0c9}
 .order-signal-card span{font-size:9px;line-height:1.5;color:#a8bad4}
+
+/* Signals-only layout: chart uses the full terminal width; order-entry panel removed. */
+.trade-terminal-layout{grid-template-columns:minmax(0,1fr)!important}
