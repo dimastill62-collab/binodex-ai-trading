@@ -28,6 +28,7 @@
   let lossTotal = 0;
   let openTrade = null;
   let lastSignalAt = 0;
+  let lastSignalKey = "";
   let tickCount = 0;
   const lastTickAtByMarket = new Map();
   let sessionConfig = null;
@@ -130,7 +131,6 @@
       setFeedback("Вход пропущен: сигнал не подтвердил BUY или SELL.");
       return;
     }
-    if (openTrade) { setFeedback("Вход пропущен: предыдущая виртуальная сделка ещё открыта."); return; }
     const market = selectedMarket();
     if (signal.symbol !== market.symbol || signal.otc !== market.otc) {
       setFeedback("Вход пропущен: сигнал получен по " + signal.symbol + (signal.otc ? " OTC" : " Forex") +
@@ -138,11 +138,16 @@
         ". Выбери тот же актив в обоих разделах.", true);
       return;
     }
+    if (signal.signalKey) {
+      if (signal.signalKey === lastSignalKey) return;
+      lastSignalKey = signal.signalKey;
+    } else if (signal.requestedAt === lastSignalAt) return;
+    if (openTrade) { setFeedback("Вход пропущен: предыдущая виртуальная сделка ещё открыта."); return; }
     if (!Number.isFinite(signal.price) || signal.price <= 0 || Date.now() - signal.requestedAt > 15000 || signal.requestedAt > Date.now() + 1000) {
       setFeedback("Вход пропущен: цена сигнала отсутствует или устарела.", true);
       return;
     }
-    if (signal.requestedAt === lastSignalAt) return;
+    if (!signal.signalKey && signal.requestedAt === lastSignalAt) return;
     if (Number.isFinite(signal.expiresAt) && Date.now() >= signal.expiresAt) {
       setFeedback("Вход пропущен: срок действия сигнала уже истёк. Запроси новый сигнал.", true);
       return;
@@ -153,7 +158,7 @@
       setFeedback("Вход заблокирован: по выбранному активу нет свежего WS-тика за последние 20 секунд.", true);
       return;
     }
-    lastSignalAt = signal.requestedAt;
+    if (!signal.signalKey) lastSignalAt = signal.requestedAt;
     const amount = sessionConfig?.amount ?? Number($("autoAmount").value);
     const maxTrades = sessionConfig?.maxTrades ?? Number($("autoMaxTrades").value);
     const minStrength = sessionConfig?.minStrength ?? Number($("autoMinStrength").value);
@@ -218,8 +223,9 @@
     totalTrades = 0; wins = 0; losses = 0; draws = 0; lossTotal = 0;
     balance = INITIAL_BALANCE;
     lastSignalAt = 0;
+    lastSignalKey = "";
     render();
-    setFeedback("Симулятор запущен. Для виртуального входа выбери тот же актив в терминале и нажми «Получить сигнал». Входы выполняются только по свежему подтверждённому сигналу.");
+    setFeedback("Симулятор запущен. Автовход включён: выбери тот же актив в терминале. Вход выполняется автоматически после 5 последовательных подтверждений направления и только по свежим котировкам.");
   });
   formIds.forEach(id => $(id)?.addEventListener("change", () => {
     feedback.className = "auto-trader-feedback";
