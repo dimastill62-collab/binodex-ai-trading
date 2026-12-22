@@ -150,10 +150,9 @@
     const marketKey = market.symbol + "|" + market.otc;
     const marketTickAt = lastTickAtByMarket.get(marketKey) || 0;
     if (!marketTickAt || Date.now() - marketTickAt > 20000) {
-      setFeedback("Вход заблокирован: по выбранному активу нет свежего WS-тиka за последние 20 секунд.", true);
+      setFeedback("Вход заблокирован: по выбранному активу нет свежего WS-тика за последние 20 секунд.", true);
       return;
     }
-    if (signal.requestedAt === lastSignalAt) return;
     lastSignalAt = signal.requestedAt;
     const amount = sessionConfig?.amount ?? Number($("autoAmount").value);
     const maxTrades = sessionConfig?.maxTrades ?? Number($("autoMaxTrades").value);
