@@ -520,3 +520,12 @@ html.telegram-miniapp .audit-row {
 @media(max-width:900px){.trade-terminal-layout{grid-template-columns:minmax(0,1fr) 230px}.trade-chart-main #candleChart{min-height:390px}}
 @media(max-width:680px){.trade-terminal-layout{grid-template-columns:1fr}.trade-chart-main #candleChart{min-height:330px}.trade-order-panel{display:grid;grid-template-columns:1fr 1fr;gap:11px}.order-panel-top,.order-asset,.order-direction-label,.order-direction-buttons,.order-status,.order-safety-note{grid-column:1/-1}.order-fields{grid-template-columns:1fr 1fr;grid-column:1/-1}.terminal-panel .terminal-controls{grid-template-columns:1fr 1fr}.terminal-panel .terminal-controls button{grid-column:1/-1}}
 @media(max-width:420px){.trade-order-panel{display:flex}.order-fields{grid-template-columns:1fr}.trade-chart-main #candleChart{min-height:290px}.terminal-panel{padding:12px}.terminal-panel .terminal-tab{padding:8px 9px;font-size:10px}}
+
+/* Video-inspired compact signal module inside the Trade Terminal sidebar */
+.order-get-signal{width:100%;border:1px solid #3973d0;border-radius:10px;padding:13px 10px;background:linear-gradient(110deg,#1768d7,#234ca5);color:#fff;font:800 10px 'DM Mono',monospace;letter-spacing:.8px;cursor:pointer;box-shadow:0 8px 22px rgba(28,94,190,.22)}
+.order-get-signal:active{transform:translateY(1px)}
+.order-signal-card{display:grid;gap:8px;min-height:108px;align-content:center;text-align:center;padding:15px 10px;border:1px solid #2b4264;border-radius:11px;background:radial-gradient(ellipse at 50% 0%,#1b3558 0%,#0a1729 75%)}
+.order-signal-card small{font:8px 'DM Mono',monospace;letter-spacing:1px;color:#8da6c9}
+.order-signal-card b{font:800 25px Manrope;color:#dceaff}
+.order-signal-card b.up{color:#52dfa5}.order-signal-card b.down{color:#ff8795}.order-signal-card b.wait{color:#9fb0c9}
+.order-signal-card span{font-size:9px;line-height:1.5;color:#a8bad4}
