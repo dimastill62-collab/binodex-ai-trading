@@ -572,6 +572,14 @@
       result.innerHTML='<span class="terminal-result-label">'+label+' · '+safe(selected.symbol)+(selected.otc?' OTC':' FOREX')+'</span><strong class="terminal-'+cls+'">'+headline+'</strong><small>'+small+'</small>';
     }
     if($("panelLiveState"))$("panelLiveState").textContent=fresh?"LIVE DATA":"ОЖИДАНИЕ ДАННЫХ";
+    const orderCard = $("orderSignalCard");
+    if (orderCard) {
+      const headline = snapshot && fresh && !expired && hasSignal ? (direction === "UP" ? "▲ BUY" : "▼ SELL") : snapshot && expired ? "ИСТЁК" : snapshot && fresh ? "WAIT" : "ОЖИДАНИЕ";
+      const detail = snapshot && fresh && !expired && hasSignal
+        ? a.reason + " · " + a.voteStrength + "/100"
+        : snapshot && fresh ? (a?.reason || "Нет подтверждённого направления") : "Ожидание свежих котировок";
+      orderCard.innerHTML = "<small>ПОСЛЕДНИЙ СИГНАЛ · " + (fresh ? "LIVE" : "NO DATA") + "</small><b class='" + (hasSignal && fresh && !expired ? (direction === "UP" ? "up" : "down") : "wait") + "'>" + headline + "</b><span>" + safe(detail) + "</span>";
+    }
     if($("terminalChartTitle"))$("terminalChartTitle").textContent=selected.symbol+(selected.otc?' · OTC':' · FOREX');
     if($("terminalChartPrice"))$("terminalChartPrice").textContent='Цена: '+(last?priceFormat(last.price):'—');
     if($("terminalSignalDetails")){
@@ -680,7 +688,8 @@
     }
     const signalButton = $("getSignalBtn");
     if (signalButton) signalButton.click();
-    document.querySelectorAll("[data-terminal-direction]").forEach(button => {
+    $("orderGetSignalBtn")?.addEventListener("click", () => $("getSignalBtn")?.click());
+  document.querySelectorAll("[data-terminal-direction]").forEach(button => {
       button.classList.toggle("selected", button.dataset.terminalDirection === direction);
       button.setAttribute("aria-pressed", String(button.dataset.terminalDirection === direction));
     });
