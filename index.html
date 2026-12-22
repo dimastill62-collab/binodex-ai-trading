@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261222-feedguard1">
+  <link rel="stylesheet" href="styles.css?v=20261222-autosignal1">
   <title>BinoDex Signals</title>
 </head>
 <body class="signals-page">
@@ -86,7 +86,7 @@
         <label><input id="autoStopAfterLoss" type="checkbox" checked> Остановить после достижения лимита убытка</label>
       </div>
       <div class="auto-trader-actions"><button class="primary-btn" id="autoValidateBtn" type="button">Проверить настройки</button><button class="soft-btn" id="autoStartBtn" type="button">Запустить симулятор</button></div>
-      <div class="auto-trader-feedback" id="autoTraderFeedback" role="status" aria-live="polite">Проверь параметры и запусти симулятор. Для входа нажми «Получить сигнал» в терминале. Реальные и брокерские демо-ордера не отправляются.</div>
+      <div class="auto-trader-feedback" id="autoTraderFeedback" role="status" aria-live="polite">Проверь параметры и запусти симулятор. После запуска входы выполняются автоматически при появлении подтверждённого сигнала. Реальные и брокерские демо-ордера не отправляются.</div>
       <div class="auto-trader-foot"><span>РЕЖИМ: MARKET DATA ONLY</span><span>ORDER EXECUTION: DISABLED</span></div>
     </section>
 \n    <section class="panel feed-panel signals-feed" id="marketFeedPanel">
@@ -113,9 +113,9 @@
     <footer class="signals-footer"><span>BINO<span>DEX</span> SIGNALS</span><span>MARKET DATA · PAPER SIMULATOR · NO BROKER ORDERS</span></footer>
   </main>
   <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js" onerror="this.onerror=null;const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js';s.onload=()=>window.dispatchEvent(new Event('binodex:chartlibready'));document.head.appendChild(s)"></script>
-  <script src="app.js?v=20261222-feedguard1"></script>
-  <script src="market-feed.js?v=20261222-feedguard1"></script>
-  <script src="telegram-miniapp.js?v=20261222-feedguard1"></script>\n  <script src="auto-trader.js?v=20261222-feedguard1"></script>
+  <script src="app.js?v=20261222-autosignal1"></script>
+  <script src="market-feed.js?v=20261222-autosignal1"></script>
+  <script src="telegram-miniapp.js?v=20261222-autosignal1"></script>\n  <script src="auto-trader.js?v=20261222-autosignal1"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
