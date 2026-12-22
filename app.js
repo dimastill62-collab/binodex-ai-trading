@@ -65,6 +65,17 @@
     lastTickAt = Date.now();
     scan();
     processJournalTick(tick);
+    const confirmed = stableSignals.get(k);
+    if (confirmed && (confirmed.direction === "UP" || confirmed.direction === "DOWN") && confirmed.confirmedAt) {
+      const requestedAt = Date.now();
+      window.dispatchEvent(new CustomEvent("binodex:signal", { detail: {
+        symbol: tick.symbol, otc: tick.otc, direction: confirmed.direction,
+        strength: Number(confirmed.strength || 0), price: tick.price,
+        requestedAt, expiresAt: requestedAt + expiryDuration(),
+        signalKey: k + ":" + confirmed.direction + ":" + confirmed.confirmedAt,
+        reason: confirmed.reason || "Подтверждённое направление"
+      }}));
+    }
     if (k === currentKey()) {
       updateLiveStatus();
       renderChart();updateTerminal();
@@ -245,9 +256,10 @@
     let state = stableSignals.get(key);
     if (!state) state = {
       lastTick: "", candidate: "WAIT", streak: 0, neutralStreak: 0,
-      direction: "WAIT", strength: 0,
+      direction: "WAIT", strength: 0, confirmedAt: 0,
       reason: "Нужно 5 последовательных подтверждений"
     };
+    if (!Number.isFinite(state.confirmedAt)) state.confirmedAt = 0;
     // Migrate an older in-memory state created before neutralStreak existed.
     if (!Number.isFinite(state.neutralStreak)) state.neutralStreak = 0;
 
@@ -263,6 +275,7 @@
         if (state.neutralStreak >= 5) {
           state.direction = "WAIT";
           state.strength = 0;
+          state.confirmedAt = 0;
           state.reason = "Подтверждение направления потеряно: 5 нейтральных проверок";
         }
       } else if (raw.direction === state.direction) {
@@ -278,6 +291,7 @@
         if (state.streak >= 5) {
           state.direction = state.candidate;
           state.strength = raw.voteStrength;
+          state.confirmedAt = last.time;
           state.reason = raw.reason;
           state.candidate = "WAIT";
           state.streak = 0;
@@ -291,6 +305,7 @@
       state.candidate = "WAIT";
       state.streak = 0;
       state.strength = 0;
+      state.confirmedAt = 0;
       state.reason = "Ожидание свежих котировок";
     }
     stableSignals.set(key, state);
