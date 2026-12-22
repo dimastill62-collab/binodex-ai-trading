@@ -491,3 +491,32 @@ html.telegram-miniapp .audit-row {
 
 /* Trade Terminal layout inspired by the supplied reference video */
 .trade-terminal-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;align-items:stretch}.trade-chart-main{min-width:0}.trade-chart-main #candleChart{min-height:390px}.trade-order-panel{border:1px solid #263b59;border-radius:13px;background:linear-gradient(165deg,#101f35,#0a1424 72%);padding:16px;display:flex;flex-direction:column;gap:15px;min-width:0}.order-panel-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.order-panel-title{font:700 11px 'DM Mono',monospace;letter-spacing:1.2px;color:#dceaff}.order-demo-chip{font:8px 'DM Mono',monospace;color:#76dfc3;border:1px solid #285b55;background:#102d2b;border-radius:20px;padding:5px 7px}.order-asset{display:grid;gap:5px;padding:12px;border:1px solid #263b55;border-radius:9px;background:#0b1728}.order-asset span,.order-fields label,.order-direction-label{font:9px 'DM Mono',monospace;letter-spacing:1px;color:#8195b2}.order-asset b{font-size:16px;color:#f0f5ff}.order-fields{display:grid;gap:12px}.order-fields label{display:grid;gap:7px}.order-input-wrap{display:flex;align-items:center;gap:7px;border:1px solid #2a3d59;border-radius:8px;background:#0a1423;padding:0 10px;color:#91a6c5}.order-input-wrap input,.order-fields select{width:100%;min-width:0;background:transparent;border:0;outline:0;color:#eaf2ff;padding:11px 0;font:12px Manrope}.order-fields select{border:1px solid #2a3d59;border-radius:8px;background:#0a1423;padding:11px}.order-fields option{background:#0a1423}.order-direction-label{margin-top:2px}.order-direction-buttons{display:grid;grid-template-columns:1fr 1fr;gap:9px}.order-direction{display:grid;justify-items:center;gap:3px;border:1px solid;border-radius:9px;padding:12px 6px;color:#fff;cursor:pointer;transition:.18s}.order-direction span{font-size:16px}.order-direction b{font:800 16px Manrope}.order-direction small{font:8px 'DM Mono',monospace;letter-spacing:1px}.order-buy{background:linear-gradient(145deg,#087b65,#075347);border-color:#1d9b7f}.order-sell{background:linear-gradient(145deg,#a63a53,#70243b);border-color:#c64b69}.order-direction.selected{outline:2px solid #dceaff;outline-offset:2px;filter:brightness(1.2)}.order-status{min-height:48px;padding:10px;border-radius:8px;background:#111f33;border:1px solid #263b59;color:#a9bdd9;font-size:10px;line-height:1.5}.order-safety-note{margin-top:auto;display:grid;gap:5px;padding-top:12px;border-top:1px solid #26364d}.order-safety-note b{font:9px 'DM Mono',monospace;color:#70d9bf;letter-spacing:1px}.order-safety-note span{font-size:9px;line-height:1.5;color:#879bb8}@media(max-width:900px){.trade-terminal-layout{grid-template-columns:minmax(0,1fr) 230px;gap:10px}.trade-order-panel{padding:12px}}@media(max-width:680px){.trade-terminal-layout{grid-template-columns:1fr}.trade-chart-main #candleChart{min-height:300px}.trade-order-panel{display:grid;grid-template-columns:1fr 1fr;gap:10px}.order-panel-top,.order-asset,.order-safety-note{grid-column:1/-1}.order-fields{grid-column:1/-1;grid-template-columns:1fr 1fr}.order-direction-label{grid-column:1/-1}.order-direction-buttons{grid-column:1/-1}.order-status{grid-column:1/-1}.order-safety-note{margin-top:0}}
+
+
+/* Trade Terminal finishing pass: unified navy palette and usable order controls */
+.terminal-panel.panel{background:linear-gradient(155deg,#101d31 0%,#0b1424 100%);border:1px solid #243752;color:#e8f0ff;box-shadow:0 18px 48px rgba(0,0,0,.22)}
+.terminal-panel .panel-head h2{color:#edf4ff}
+.terminal-panel .terminal-controls label,.terminal-panel .terminal-chart-meta{color:#9aacc7}
+.terminal-panel .terminal-controls select{background:#0b1729;border:1px solid #2b405f;color:#e8f0ff}
+.terminal-panel .terminal-result{background:linear-gradient(120deg,#0b192c,#10233a);border:1px solid #2a405f;color:#edf4ff;min-height:112px}
+.terminal-panel .terminal-result-label{color:#91a8c8}
+.terminal-panel .terminal-result small{color:#a8b8cf}
+.terminal-panel .terminal-wait{color:#9db0cb}
+.terminal-panel .terminal-tabs{border-color:#263a56}
+.terminal-panel .terminal-tab{color:#9aacc7}
+.terminal-panel .terminal-tab.active{background:#1b3150;border-color:#35557e;color:#eaf3ff}
+.terminal-panel .terminal-details,.terminal-panel .signal-audit{background:#0b1729;border-color:#263a56;color:#c3d0e4}
+.terminal-panel .terminal-metrics>div,.terminal-panel .audit-stats>div{background:#0e1d31;border-color:#263a56;color:#9aacc7}
+.terminal-panel .terminal-metrics b,.terminal-panel .terminal-event b{color:#e7efff}
+.terminal-panel .terminal-event{border-color:#263a56}
+.terminal-panel .indicator-summary,.terminal-panel .indicator-row{border-color:#263a56;color:#c6d4e9}
+.terminal-panel .terminal-footnote{color:#8da0bb}
+.trade-chart-main #candleChart{min-height:470px;border:1px solid #263a56;border-radius:11px;overflow:hidden;background:#101820}
+.trade-order-panel{box-shadow:inset 0 1px rgba(255,255,255,.025),0 12px 28px rgba(0,0,0,.16)}
+.order-direction.selected{outline:2px solid #d9e8ff;outline-offset:2px;filter:brightness(1.16)}
+.order-status{min-height:54px;padding:11px;border:1px solid #2a405f;border-radius:9px;background:#0a1728;color:#b8c9e2;font-size:10px;line-height:1.55}
+.order-safety-note{display:grid;gap:5px;padding:10px;border:1px solid #34445b;border-radius:8px;background:#111d2e;color:#aabbd2;font-size:9px;line-height:1.5}
+.order-safety-note b{color:#79d9bd;font:10px 'DM Mono',monospace;letter-spacing:1px}
+@media(max-width:900px){.trade-terminal-layout{grid-template-columns:minmax(0,1fr) 230px}.trade-chart-main #candleChart{min-height:390px}}
+@media(max-width:680px){.trade-terminal-layout{grid-template-columns:1fr}.trade-chart-main #candleChart{min-height:330px}.trade-order-panel{display:grid;grid-template-columns:1fr 1fr;gap:11px}.order-panel-top,.order-asset,.order-direction-label,.order-direction-buttons,.order-status,.order-safety-note{grid-column:1/-1}.order-fields{grid-template-columns:1fr 1fr;grid-column:1/-1}.terminal-panel .terminal-controls{grid-template-columns:1fr 1fr}.terminal-panel .terminal-controls button{grid-column:1/-1}}
+@media(max-width:420px){.trade-order-panel{display:flex}.order-fields{grid-template-columns:1fr}.trade-chart-main #candleChart{min-height:290px}.terminal-panel{padding:12px}.terminal-panel .terminal-tab{padding:8px 9px;font-size:10px}}
