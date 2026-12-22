@@ -1,5 +1,5 @@
-const CACHE="binodex-telegram-miniapp-paper3";
-const VERSION="?v=20261221-paper3";
+const CACHE="binodex-telegram-miniapp-paper4";
+const VERSION="?v=20261222-paper4";
 const CORE=[
   "./","./index.html","./styles.css"+VERSION,"./app.js"+VERSION,
   "./market-feed.js"+VERSION,"./telegram-miniapp.js"+VERSION,
