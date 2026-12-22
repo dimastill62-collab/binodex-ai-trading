@@ -118,7 +118,7 @@
     const lossLimit = sessionConfig?.lossLimit ?? Number($("autoLossLimit").value);
     if ((sessionConfig?.stopAfterLoss ?? $("autoStopAfterLoss").checked) && lossTotal >= lossLimit) {
       stopForRisk("Достигнут лимит виртуального убытка $" + money(lossLimit) + ". Симулятор остановлен.");
-    } else if (totalTrades >= Number($("autoMaxTrades").value)) {
+    } else if (totalTrades >= (sessionConfig?.maxTrades ?? Number($("autoMaxTrades").value))) {
       running = false;
       render();
       setFeedback("Достигнут лимит виртуальных сделок за сессию. Симулятор остановлен.");
