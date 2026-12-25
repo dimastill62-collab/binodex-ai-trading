@@ -688,12 +688,12 @@
     }
     const signalButton = $("getSignalBtn");
     if (signalButton) signalButton.click();
-    $("orderGetSignalBtn")?.addEventListener("click", () => $("getSignalBtn")?.click());
-  document.querySelectorAll("[data-terminal-direction]").forEach(button => {
+    document.querySelectorAll("[data-terminal-direction]").forEach(button => {
       button.classList.toggle("selected", button.dataset.terminalDirection === direction);
       button.setAttribute("aria-pressed", String(button.dataset.terminalDirection === direction));
     });
   }
+  $("orderGetSignalBtn")?.addEventListener("click", () => $("getSignalBtn")?.click());
   document.querySelectorAll("[data-terminal-direction]").forEach(button => {
     button.addEventListener("click", () => requestDirectionalCheck(button.dataset.terminalDirection));
   });
