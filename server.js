@@ -236,11 +236,11 @@ function connectUpstream() {
       const encoded = packet.slice("42/graphic,".length);
       try {
         const event = JSON.parse(encoded);
-        rememberMarketEvent(event);
-        const eventText = JSON.stringify(event);
-        if (/price|close|last|rate|tick|candle/i.test(eventText)) {
+        const acceptedTick = rememberMarketEvent(event);
+        if (acceptedTick) {
           tickFrameCount += 1;
-          lastTickAt = Date.now();
+          // Report the quote timestamp, not merely when the gateway received it.
+          lastTickAt = acceptedTick.timestampMs;
         }
         if (diagnosticFramesLogged < 12) {
           diagnosticFramesLogged += 1;
@@ -285,27 +285,31 @@ function connectUpstream() {
 function rememberMarketEvent(event) {
   let value = Array.isArray(event) ? event[1] : event;
   if (typeof value === "string") {
-    try { value = JSON.parse(value); } catch { return; }
+    try { value = JSON.parse(value); } catch { return null; }
   }
   const item = value && value.data && typeof value.data === "object" ? value.data : value;
-  if (!item || typeof item !== "object") return;
+  if (!item || typeof item !== "object" || Array.isArray(item)) return null;
   const rawSymbol = String(item.symbol || item.asset || "").trim().toUpperCase();
   const price = Number(item.price ?? item.close ?? item.last ?? item.rate ?? item.value);
   const rawTime = Number(item.timestamp ?? item.time ?? item.ts ?? Date.now());
-  if (!rawSymbol || !Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return;
+  if (!rawSymbol || !Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return null;
   const otc = /-OTC$/.test(rawSymbol);
   const symbol = rawSymbol.replace(/-OTC$/, "");
-  if (!SYMBOL_PATTERN.test(symbol)) return;
+  if (!SYMBOL_PATTERN.test(symbol)) return null;
   const timestamp = rawTime < 1e12 ? rawTime * 1000 : rawTime;
+  const now = Date.now();
+  // Only retain genuinely live quotes; stale history must never make a market look active.
+  if (timestamp > now + 30000 || now - timestamp > 30000) return null;
   const key = symbol + "|" + otc;
   const list = marketHistory.get(key) || [];
   const previous = list[list.length - 1];
   const saved = { ...item, symbol: rawSymbol, timestamp: rawTime, price };
-  if (previous && timestamp < previous.timestampMs) return;
+  if (previous && timestamp < previous.timestampMs) return null;
   if (previous && timestamp === previous.timestampMs) list[list.length - 1] = { ...saved, timestampMs: timestamp };
   else list.push({ ...saved, timestampMs: timestamp });
   if (list.length > MAX_HISTORY_PER_MARKET) list.splice(0, list.length - MAX_HISTORY_PER_MARKET);
   marketHistory.set(key, list);
+  return { symbol, otc, timestampMs: timestamp };
 }
 
 function sendMarketHistory(client, subscription) {
