@@ -19,7 +19,7 @@ Read-only market analysis terminal for the web and Telegram Mini App. The projec
 - Only instruments actually received from the upstream feed can be analyzed; a selector entry alone does not prove that an asset is available.
 
 ## Gateway safeguards
-- Browser WebSocket connections are capped globally and per source IP.
+- Browser WebSocket connections are capped globally.
 - Each client is limited to 40 messages per 10-second window and 20 subscriptions.
 - The gateway caps the combined active subscription set and disconnects slow consumers whose send buffer grows beyond 1 MiB.
 - WebSocket messages must be JSON objects; malformed envelopes are rejected.
