@@ -46,8 +46,8 @@ const MAX_WS_MESSAGES_PER_WINDOW = 40;
 const WS_MESSAGE_WINDOW_MS = 10000;
 const MAX_ACTIVE_SUBSCRIPTIONS = 60;
 const MAX_SOCKET_BUFFERED_BYTES = 1024 * 1024;
-// Keep the most recently requested market set across browser tab disconnects.
-// Start with a baseline market basket so the upstream feed is warm before any browser connects.
+// Keep a bounded baseline market basket warm independently of browser tab lifetimes.
+// Individual client subscriptions are tracked separately and never replace this baseline.
 const DEFAULT_SYMBOLS = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
 const DEFAULT_OTC_SYMBOLS = [...DEFAULT_SYMBOLS];
 let retainedSubscriptions = [
