@@ -85,9 +85,14 @@
     const price = Number(item.price ?? item.close ?? item.last ?? item.rate ?? item.value);
     const rawTime = Number(item.timestamp ?? item.time ?? item.ts ?? envelope.receivedAt ?? Date.now());
     if (!rawSymbol || !Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return null;
+    const time = rawTime < 1e12 ? rawTime * 1000 : rawTime;
+    const now = Date.now();
+    // Keep paper-trading decisions aligned with the live feed: reject stale or implausibly future ticks.
+    if (time > now + 30000 || now - time > 120000) return null;
     const otc = rawSymbol.endsWith("-OTC");
     const symbol = rawSymbol.replace(/-OTC$/, "");
-    return { symbol, otc, price, time: rawTime < 1e12 ? rawTime * 1000 : rawTime };
+    if (!/^[A-Z0-9._-]{3,24}[/][A-Z0-9._-]{3,12}$/.test(symbol)) return null;
+    return { symbol, otc, price, time };
   }
   function stopForRisk(reason) {
     running = false;
