@@ -236,6 +236,7 @@ function connectUpstream() {
       const encoded = packet.slice("42/graphic,".length);
       try {
         const event = JSON.parse(encoded);
+        const eventText = JSON.stringify(event);
         const acceptedTick = rememberMarketEvent(event);
         if (acceptedTick) {
           tickFrameCount += 1;
