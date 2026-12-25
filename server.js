@@ -40,6 +40,12 @@ const clients = new Set();
 const subscriptions = new Map();
 const marketHistory = new Map();
 const MAX_HISTORY_PER_MARKET = 2500;
+const MAX_WS_CLIENTS = 100;
+const MAX_WS_CLIENTS_PER_IP = 8;
+const MAX_WS_MESSAGES_PER_WINDOW = 40;
+const WS_MESSAGE_WINDOW_MS = 10000;
+const MAX_ACTIVE_SUBSCRIPTIONS = 60;
+const MAX_SOCKET_BUFFERED_BYTES = 1024 * 1024;
 // Keep the most recently requested market set across browser tab disconnects.
 // Start with a baseline market basket so the upstream feed is warm before any browser connects.
 const DEFAULT_SYMBOLS = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
@@ -74,7 +80,12 @@ const upstreamWatchdog = setInterval(() => {
 }, 10000);
 
 function sendJson(socket, payload) {
-  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
+  if (socket.readyState !== WebSocket.OPEN) return;
+  if (socket.bufferedAmount > MAX_SOCKET_BUFFERED_BYTES) {
+    socket.terminate();
+    return;
+  }
+  socket.send(JSON.stringify(payload));
 }
 
 function status() {
@@ -95,7 +106,13 @@ function status() {
 function broadcast(payload) {
   const message = JSON.stringify(payload);
   for (const client of clients) {
-    if (client.readyState === WebSocket.OPEN) client.send(message);
+    if (client.readyState !== WebSocket.OPEN) continue;
+    if (client.bufferedAmount > MAX_SOCKET_BUFFERED_BYTES) {
+      console.warn("[WS] terminating slow consumer", client.clientIp || "unknown");
+      client.terminate();
+      continue;
+    }
+    client.send(message);
   }
 }
 
@@ -107,6 +124,17 @@ function desiredSubscriptions() {
     for (const sub of list) unique.set([sub.symbol, sub.interval, sub.otc].join("|"), sub);
   }
   return [...unique.values()];
+}
+
+function setClientSubscriptions(client, list) {
+  const previous = subscriptions.get(client);
+  subscriptions.set(client, list);
+  if (desiredSubscriptions().length > MAX_ACTIVE_SUBSCRIPTIONS) {
+    if (previous) subscriptions.set(client, previous);
+    else subscriptions.delete(client);
+    return false;
+  }
+  return true;
 }
 
 function sendUpstreamSubscription(sub) {
@@ -420,7 +448,21 @@ app.get("/api/calendar", async (_req, res) => {
   }
 });
 
-const wss = new WebSocket.Server({ server, path: "/ws/market", maxPayload: 16 * 1024 });
+const wss = new WebSocket.Server({
+  server,
+  path: "/ws/market",
+  maxPayload: 16 * 1024,
+  // Bound unauthenticated public market-feed access before accepting a socket.
+  verifyClient: (info, done) => {
+    const ip = info.req.socket.remoteAddress || "unknown";
+    const ipConnections = [...clients].filter(client => client.clientIp === ip).length;
+    if (clients.size >= MAX_WS_CLIENTS || ipConnections >= MAX_WS_CLIENTS_PER_IP) {
+      done(false, 429, "Market feed connection limit reached");
+      return;
+    }
+    done(true);
+  }
+});
 // Keep browser connections alive through idle periods and detect half-open sockets.
 const browserHeartbeat = setInterval(() => {
   for (const client of clients) {
@@ -435,7 +477,11 @@ const browserHeartbeat = setInterval(() => {
 }, 25000);
 
 wss.on("connection", (client, request) => {
-  console.log("[WS] browser connected", request.socket.remoteAddress || "unknown");
+  const clientIp = request.socket.remoteAddress || "unknown";
+  console.log("[WS] browser connected", clientIp);
+  client.clientIp = clientIp;
+  client.messageWindowStartedAt = Date.now();
+  client.messageCount = 0;
   client.isAlive = true;
   client.on("pong", () => { client.isAlive = true; });
   client.on("error", (error) => console.warn("[WS] browser socket error", error.message));
@@ -443,6 +489,17 @@ wss.on("connection", (client, request) => {
   sendJson(client, status());
 
   client.on("message", (raw) => {
+    const now = Date.now();
+    if (now - client.messageWindowStartedAt >= WS_MESSAGE_WINDOW_MS) {
+      client.messageWindowStartedAt = now;
+      client.messageCount = 0;
+    }
+    client.messageCount += 1;
+    if (client.messageCount > MAX_WS_MESSAGES_PER_WINDOW) {
+      sendJson(client, { type: "error", code: "RATE_LIMITED", message: "Too many messages; reconnect later." });
+      client.close(1008, "Message rate limit exceeded");
+      return;
+    }
     let message;
     try {
       message = JSON.parse(raw.toString());
@@ -457,8 +514,10 @@ wss.on("connection", (client, request) => {
         sendJson(client, { type: "error", code: "INVALID_SUBSCRIPTION", message: "Unsupported symbol or interval." });
         return;
       }
-      subscriptions.set(client, [sub]);
-      retainedSubscriptions = [sub];
+      if (!setClientSubscriptions(client, [sub])) {
+        sendJson(client, { type: "error", code: "SUBSCRIPTION_LIMIT", message: "Gateway subscription capacity reached." });
+        return;
+      }
       console.log("[WS] subscription requested", sub);
       if (!upstream || upstream.readyState === WebSocket.CLOSED) connectUpstream();
       else if (upstreamState === "connected") sendUpstreamSubscription(sub);
@@ -468,14 +527,20 @@ wss.on("connection", (client, request) => {
     }
 
     if (message.type === "subscribe_many") {
-      const requested = Array.isArray(message.subscriptions) ? message.subscriptions.slice(0, 20) : [];
+      const requested = Array.isArray(message.subscriptions) ? message.subscriptions : [];
+      if (requested.length > 20) {
+        sendJson(client, { type: "error", code: "TOO_MANY_SUBSCRIPTIONS", message: "A maximum of 20 subscriptions is allowed per client." });
+        return;
+      }
       const list = requested.map(validSubscription).filter(Boolean);
       if (!list.length) {
         sendJson(client, { type: "error", code: "INVALID_SUBSCRIPTION", message: "No valid market subscriptions supplied." });
         return;
       }
-      subscriptions.set(client, list);
-      retainedSubscriptions = list;
+      if (!setClientSubscriptions(client, list)) {
+        sendJson(client, { type: "error", code: "SUBSCRIPTION_LIMIT", message: "Gateway subscription capacity reached." });
+        return;
+      }
       console.log("[WS] multi-subscription requested", list);
       if (!upstream || upstream.readyState === WebSocket.CLOSED) connectUpstream();
       else if (upstreamState === "connected") list.forEach(sendUpstreamSubscription);
