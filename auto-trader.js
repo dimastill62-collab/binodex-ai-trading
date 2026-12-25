@@ -88,7 +88,7 @@
     const time = rawTime < 1e12 ? rawTime * 1000 : rawTime;
     const now = Date.now();
     // Keep paper-trading decisions aligned with the live feed: reject stale or implausibly future ticks.
-    if (time > now + 30000 || now - time > 120000) return null;
+    if (time > now + 30000 || now - time > 30000) return null;
     const otc = rawSymbol.endsWith("-OTC");
     const symbol = rawSymbol.replace(/-OTC$/, "");
     if (!/^[A-Z0-9._-]{3,24}[/][A-Z0-9._-]{3,12}$/.test(symbol)) return null;
@@ -159,7 +159,7 @@
     }
     const marketKey = market.symbol + "|" + market.otc;
     const marketTickAt = lastTickAtByMarket.get(marketKey) || 0;
-    if (!marketTickAt || Date.now() - marketTickAt > 20000) {
+    if (!marketTickAt || Date.now() - marketTickAt > 30000) {
       setFeedback("Вход заблокирован: по выбранному активу нет свежего WS-тика за последние 20 секунд.", true);
       return;
     }
@@ -170,7 +170,7 @@
     const strength = Number(signal.strength || 0);
     if (totalTrades >= maxTrades) { stopForRisk("Достигнут лимит виртуальных сделок за сессию. Симулятор остановлен."); return; }
     if (strength < minStrength) { setFeedback("Вход пропущен: сила сигнала " + strength + "% ниже порога " + minStrength + "%."); return; }
-    if ($("autoConfirmOnly").checked && !["UP", "DOWN"].includes(signal.direction)) return;
+    if ((sessionConfig?.confirmOnly ?? $("autoConfirmOnly").checked) && !["UP", "DOWN"].includes(signal.direction)) return;
     if (amount > balance) { stopForRisk("Недостаточно виртуального баланса для следующей ставки."); return; }
     const expirySeconds = sessionConfig?.expiry ?? Number($("autoExpiry").value);
     const expiryMs = expirySeconds * 1000;
@@ -192,7 +192,7 @@
     const tick = parseTick(event.detail);
     if (!tick) return;
     tickCount += 1;
-    lastTickAtByMarket.set(tick.symbol + "|" + tick.otc, Date.now());
+    lastTickAtByMarket.set(tick.symbol + "|" + tick.otc, tick.time);
     if (openTrade) settle(tick);
     else render();
   });
@@ -222,7 +222,8 @@
       lossLimit: Number($("autoLossLimit").value),
       minStrength: Number($("autoMinStrength").value),
       expiry: Number($("autoExpiry").value),
-      stopAfterLoss: $("autoStopAfterLoss").checked
+      stopAfterLoss: $("autoStopAfterLoss").checked,
+      confirmOnly: $("autoConfirmOnly").checked
     };
     running = true;
     totalTrades = 0; wins = 0; losses = 0; draws = 0; lossTotal = 0;
