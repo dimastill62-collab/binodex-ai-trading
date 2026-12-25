@@ -292,7 +292,9 @@ function rememberMarketEvent(event) {
   if (!item || typeof item !== "object" || Array.isArray(item)) return null;
   const rawSymbol = String(item.symbol || item.asset || "").trim().toUpperCase();
   const price = Number(item.price ?? item.close ?? item.last ?? item.rate ?? item.value);
-  const rawTime = Number(item.timestamp ?? item.time ?? item.ts ?? Date.now());
+  const rawTimestamp = item.timestamp ?? item.time ?? item.ts;
+  if (rawTimestamp === undefined || rawTimestamp === null || rawTimestamp === "") return null;
+  const rawTime = Number(rawTimestamp);
   if (!rawSymbol || !Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return null;
   const otc = /-OTC$/.test(rawSymbol);
   const symbol = rawSymbol.replace(/-OTC$/, "");
