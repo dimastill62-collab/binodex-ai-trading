@@ -41,7 +41,6 @@ const subscriptions = new Map();
 const marketHistory = new Map();
 const MAX_HISTORY_PER_MARKET = 2500;
 const MAX_WS_CLIENTS = 100;
-const MAX_WS_CLIENTS_PER_IP = 8;
 const MAX_WS_MESSAGES_PER_WINDOW = 40;
 const WS_MESSAGE_WINDOW_MS = 10000;
 const MAX_ACTIVE_SUBSCRIPTIONS = 60;
@@ -453,10 +452,8 @@ const wss = new WebSocket.Server({
   path: "/ws/market",
   maxPayload: 16 * 1024,
   // Bound unauthenticated public market-feed access before accepting a socket.
-  verifyClient: (info, done) => {
-    const ip = info.req.socket.remoteAddress || "unknown";
-    const ipConnections = [...clients].filter(client => client.clientIp === ip).length;
-    if (clients.size >= MAX_WS_CLIENTS || ipConnections >= MAX_WS_CLIENTS_PER_IP) {
+  verifyClient: (_info, done) => {
+    if (clients.size >= MAX_WS_CLIENTS) {
       done(false, 429, "Market feed connection limit reached");
       return;
     }
