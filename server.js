@@ -40,8 +40,13 @@ const clients = new Set();
 const subscriptions = new Map();
 const marketHistory = new Map();
 const MAX_HISTORY_PER_MARKET = 2500;
-// Keep the most recently requested market set across browser tab disconnects.
-// Start with a baseline market basket so the upstream feed is warm before any browser connects.
+const MAX_WS_CLIENTS = 100;
+const MAX_WS_MESSAGES_PER_WINDOW = 40;
+const WS_MESSAGE_WINDOW_MS = 10000;
+const MAX_ACTIVE_SUBSCRIPTIONS = 60;
+const MAX_SOCKET_BUFFERED_BYTES = 1024 * 1024;
+// Keep a bounded baseline market basket warm independently of browser tab lifetimes.
+// Individual client subscriptions are tracked separately and never replace this baseline.
 const DEFAULT_SYMBOLS = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
 const DEFAULT_OTC_SYMBOLS = [...DEFAULT_SYMBOLS];
 let retainedSubscriptions = [
@@ -74,7 +79,12 @@ const upstreamWatchdog = setInterval(() => {
 }, 10000);
 
 function sendJson(socket, payload) {
-  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
+  if (socket.readyState !== WebSocket.OPEN) return;
+  if (socket.bufferedAmount > MAX_SOCKET_BUFFERED_BYTES) {
+    socket.terminate();
+    return;
+  }
+  socket.send(JSON.stringify(payload));
 }
 
 function status() {
@@ -95,7 +105,13 @@ function status() {
 function broadcast(payload) {
   const message = JSON.stringify(payload);
   for (const client of clients) {
-    if (client.readyState === WebSocket.OPEN) client.send(message);
+    if (client.readyState !== WebSocket.OPEN) continue;
+    if (client.bufferedAmount > MAX_SOCKET_BUFFERED_BYTES) {
+      console.warn("[WS] terminating slow consumer", client.clientIp || "unknown");
+      client.terminate();
+      continue;
+    }
+    client.send(message);
   }
 }
 
@@ -107,6 +123,17 @@ function desiredSubscriptions() {
     for (const sub of list) unique.set([sub.symbol, sub.interval, sub.otc].join("|"), sub);
   }
   return [...unique.values()];
+}
+
+function setClientSubscriptions(client, list) {
+  const previous = subscriptions.get(client);
+  subscriptions.set(client, list);
+  if (desiredSubscriptions().length > MAX_ACTIVE_SUBSCRIPTIONS) {
+    if (previous) subscriptions.set(client, previous);
+    else subscriptions.delete(client);
+    return false;
+  }
+  return true;
 }
 
 function sendUpstreamSubscription(sub) {
@@ -209,11 +236,12 @@ function connectUpstream() {
       const encoded = packet.slice("42/graphic,".length);
       try {
         const event = JSON.parse(encoded);
-        rememberMarketEvent(event);
         const eventText = JSON.stringify(event);
-        if (/price|close|last|rate|tick|candle/i.test(eventText)) {
+        const acceptedTick = rememberMarketEvent(event);
+        if (acceptedTick) {
           tickFrameCount += 1;
-          lastTickAt = Date.now();
+          // Report the quote timestamp, not merely when the gateway received it.
+          lastTickAt = acceptedTick.timestampMs;
         }
         if (diagnosticFramesLogged < 12) {
           diagnosticFramesLogged += 1;
@@ -258,27 +286,33 @@ function connectUpstream() {
 function rememberMarketEvent(event) {
   let value = Array.isArray(event) ? event[1] : event;
   if (typeof value === "string") {
-    try { value = JSON.parse(value); } catch { return; }
+    try { value = JSON.parse(value); } catch { return null; }
   }
   const item = value && value.data && typeof value.data === "object" ? value.data : value;
-  if (!item || typeof item !== "object") return;
+  if (!item || typeof item !== "object" || Array.isArray(item)) return null;
   const rawSymbol = String(item.symbol || item.asset || "").trim().toUpperCase();
   const price = Number(item.price ?? item.close ?? item.last ?? item.rate ?? item.value);
-  const rawTime = Number(item.timestamp ?? item.time ?? item.ts ?? Date.now());
-  if (!rawSymbol || !Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return;
+  const rawTimestamp = item.timestamp ?? item.time ?? item.ts;
+  if (rawTimestamp === undefined || rawTimestamp === null || rawTimestamp === "") return null;
+  const rawTime = Number(rawTimestamp);
+  if (!rawSymbol || !Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return null;
   const otc = /-OTC$/.test(rawSymbol);
   const symbol = rawSymbol.replace(/-OTC$/, "");
-  if (!SYMBOL_PATTERN.test(symbol)) return;
+  if (!SYMBOL_PATTERN.test(symbol)) return null;
   const timestamp = rawTime < 1e12 ? rawTime * 1000 : rawTime;
+  const now = Date.now();
+  // Only retain genuinely live quotes; stale history must never make a market look active.
+  if (timestamp > now + 30000 || now - timestamp > 30000) return null;
   const key = symbol + "|" + otc;
   const list = marketHistory.get(key) || [];
   const previous = list[list.length - 1];
   const saved = { ...item, symbol: rawSymbol, timestamp: rawTime, price };
-  if (previous && timestamp < previous.timestampMs) return;
+  if (previous && timestamp < previous.timestampMs) return null;
   if (previous && timestamp === previous.timestampMs) list[list.length - 1] = { ...saved, timestampMs: timestamp };
   else list.push({ ...saved, timestampMs: timestamp });
   if (list.length > MAX_HISTORY_PER_MARKET) list.splice(0, list.length - MAX_HISTORY_PER_MARKET);
   marketHistory.set(key, list);
+  return { symbol, otc, timestampMs: timestamp };
 }
 
 function sendMarketHistory(client, subscription) {
@@ -420,7 +454,19 @@ app.get("/api/calendar", async (_req, res) => {
   }
 });
 
-const wss = new WebSocket.Server({ server, path: "/ws/market", maxPayload: 16 * 1024 });
+const wss = new WebSocket.Server({
+  server,
+  path: "/ws/market",
+  maxPayload: 16 * 1024,
+  // Bound unauthenticated public market-feed access before accepting a socket.
+  verifyClient: (_info, done) => {
+    if (clients.size >= MAX_WS_CLIENTS) {
+      done(false, 429, "Market feed connection limit reached");
+      return;
+    }
+    done(true);
+  }
+});
 // Keep browser connections alive through idle periods and detect half-open sockets.
 const browserHeartbeat = setInterval(() => {
   for (const client of clients) {
@@ -435,7 +481,11 @@ const browserHeartbeat = setInterval(() => {
 }, 25000);
 
 wss.on("connection", (client, request) => {
-  console.log("[WS] browser connected", request.socket.remoteAddress || "unknown");
+  const clientIp = request.socket.remoteAddress || "unknown";
+  console.log("[WS] browser connected", clientIp);
+  client.clientIp = clientIp;
+  client.messageWindowStartedAt = Date.now();
+  client.messageCount = 0;
   client.isAlive = true;
   client.on("pong", () => { client.isAlive = true; });
   client.on("error", (error) => console.warn("[WS] browser socket error", error.message));
@@ -443,11 +493,26 @@ wss.on("connection", (client, request) => {
   sendJson(client, status());
 
   client.on("message", (raw) => {
+    const now = Date.now();
+    if (now - client.messageWindowStartedAt >= WS_MESSAGE_WINDOW_MS) {
+      client.messageWindowStartedAt = now;
+      client.messageCount = 0;
+    }
+    client.messageCount += 1;
+    if (client.messageCount > MAX_WS_MESSAGES_PER_WINDOW) {
+      sendJson(client, { type: "error", code: "RATE_LIMITED", message: "Too many messages; reconnect later." });
+      client.close(1008, "Message rate limit exceeded");
+      return;
+    }
     let message;
     try {
       message = JSON.parse(raw.toString());
     } catch {
       sendJson(client, { type: "error", code: "INVALID_JSON", message: "Expected a JSON message." });
+      return;
+    }
+    if (!message || typeof message !== "object" || Array.isArray(message)) {
+      sendJson(client, { type: "error", code: "INVALID_MESSAGE", message: "Expected a JSON object." });
       return;
     }
 
@@ -457,8 +522,10 @@ wss.on("connection", (client, request) => {
         sendJson(client, { type: "error", code: "INVALID_SUBSCRIPTION", message: "Unsupported symbol or interval." });
         return;
       }
-      subscriptions.set(client, [sub]);
-      retainedSubscriptions = [sub];
+      if (!setClientSubscriptions(client, [sub])) {
+        sendJson(client, { type: "error", code: "SUBSCRIPTION_LIMIT", message: "Gateway subscription capacity reached." });
+        return;
+      }
       console.log("[WS] subscription requested", sub);
       if (!upstream || upstream.readyState === WebSocket.CLOSED) connectUpstream();
       else if (upstreamState === "connected") sendUpstreamSubscription(sub);
@@ -468,14 +535,20 @@ wss.on("connection", (client, request) => {
     }
 
     if (message.type === "subscribe_many") {
-      const requested = Array.isArray(message.subscriptions) ? message.subscriptions.slice(0, 20) : [];
+      const requested = Array.isArray(message.subscriptions) ? message.subscriptions : [];
+      if (requested.length > 20) {
+        sendJson(client, { type: "error", code: "TOO_MANY_SUBSCRIPTIONS", message: "A maximum of 20 subscriptions is allowed per client." });
+        return;
+      }
       const list = requested.map(validSubscription).filter(Boolean);
       if (!list.length) {
         sendJson(client, { type: "error", code: "INVALID_SUBSCRIPTION", message: "No valid market subscriptions supplied." });
         return;
       }
-      subscriptions.set(client, list);
-      retainedSubscriptions = list;
+      if (!setClientSubscriptions(client, list)) {
+        sendJson(client, { type: "error", code: "SUBSCRIPTION_LIMIT", message: "Gateway subscription capacity reached." });
+        return;
+      }
       console.log("[WS] multi-subscription requested", list);
       if (!upstream || upstream.readyState === WebSocket.CLOSED) connectUpstream();
       else if (upstreamState === "connected") list.forEach(sendUpstreamSubscription);

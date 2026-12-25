@@ -18,6 +18,13 @@ Read-only market analysis terminal for the web and Telegram Mini App. The projec
 - The forward-test journal is an observation tool, not a guarantee of future performance.
 - Only instruments actually received from the upstream feed can be analyzed; a selector entry alone does not prove that an asset is available.
 
+## Gateway safeguards
+- Browser WebSocket connections are capped globally.
+- Each client is limited to 40 messages per 10-second window and 20 subscriptions.
+- The gateway caps the combined active subscription set and disconnects slow consumers whose send buffer grows beyond 1 MiB.
+- WebSocket messages must be JSON objects; malformed envelopes are rejected.
+- The gateway remains a public, read-only market-data endpoint. These limits reduce accidental or abusive load but are not a substitute for authenticated access if private data or trading actions are added.
+
 ## Run
 `npm install`
 `npm start`

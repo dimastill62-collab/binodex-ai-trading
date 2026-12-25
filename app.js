@@ -29,12 +29,14 @@
     if (!v || typeof v !== "object") return null;
     const candidate = v.data && typeof v.data === "object" ? v.data : v;
     const price = Number(candidate.price ?? candidate.close ?? candidate.last ?? candidate.rate ?? candidate.value);
-    const rawTime = Number(candidate.timestamp ?? candidate.time ?? candidate.ts ?? envelope.receivedAt ?? Date.now());
+    const rawTimestamp = candidate.timestamp ?? candidate.time ?? candidate.ts;
+    if (rawTimestamp === undefined || rawTimestamp === null || rawTimestamp === "") return null;
+    const rawTime = Number(rawTimestamp);
     if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return null;
     const time = rawTime < 1e12 ? rawTime * 1000 : rawTime;
     const now = Date.now();
     // Reject delayed historical frames and impossible future timestamps: neither is a live quote.
-    if (time > now + 30000 || (!allowHistorical && now - time > 120000)) return null;
+    if (time > now + 30000 || (!allowHistorical && now - time > 30000)) return null;
     const rawSymbol = String(candidate.symbol || candidate.asset || "").toUpperCase();
     // Do not assign an unidentified upstream instrument to the currently selected market.
     if (!rawSymbol) return null;
@@ -121,7 +123,7 @@
   function updateLiveStatus() {
     const list = currentFeed();
     const age = list.length ? Math.max(0, Date.now() - list[list.length - 1].time) : Infinity;
-    const fresh = age < Math.max(15000, intervalMs() * 2);
+    const fresh = age < 30000;
     const source = $("chartSourceTag");
     if (source) source.textContent = fresh ? "LIVE WS" : (list.length ? "STALE DATA" : (!selected.otc && forexMarketClosed() ? "FOREX MARKET CLOSED" : "WAITING FOR WS"));
     const p = $("chartPrice");
@@ -301,7 +303,7 @@
       }
     }
 
-    const fresh = !!last && Date.now() - last.time <= Math.max(15000, intervalMs() * 2);
+    const fresh = !!last && Date.now() - last.time <= 30000;
     if (!fresh) {
       state.direction = "WAIT";
       state.candidate = "WAIT";
@@ -394,7 +396,7 @@
       const list=feeds.get(keyOf(s.symbol,s.otc)) || [];
       const a=analyzeStable(keyOf(s.symbol,s.otc),list);
       const last=list[list.length-1];
-      const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
+      const fresh=!!last && Date.now()-last.time<=30000;
       const result={...s,...a,price:last?.price || null,count:list.length,fresh};
       // Never leave an actionable UP/DOWN signal on screen after its quote stream goes stale.
       if(!fresh){result.direction="WAIT";result.voteStrength=0;result.reason="Ожидание свежих котировок";}
@@ -473,7 +475,7 @@
     const source = $("chartSourceTag");
     const last = list[list.length - 1];
     const age = last ? Math.max(0, Date.now() - last.time) : Infinity;
-    const fresh = age < Math.max(15000, intervalMs() * 2);
+    const fresh = age < 30000;
     if (source) source.textContent = fresh ? "LIVE WS" : (list.length ? "STALE DATA" : (!selected.otc && forexMarketClosed() ? "FOREX MARKET CLOSED" : "WAITING FOR WS"));
     if ($("terminalChartPrice")) $("terminalChartPrice").textContent = last ? "Цена: " + priceFormat(last.price) : "Цена: —";
     if (!ensureTvChart()) {
@@ -542,7 +544,7 @@
 
   function updateTerminal() {
     const list=currentFeed(), last=list[list.length-1];
-    const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
+    const fresh=!!last && Date.now()-last.time<=30000;
     const snapshot=requestedSignal && requestedSignal.key===currentKey() ? requestedSignal : null;
     const a=snapshot ? snapshot.analysis : null;
     const expired=!!snapshot && Date.now()>=snapshot.expiresAt;
@@ -646,7 +648,7 @@
   $("terminalExpiry")?.addEventListener("change",e=>{requestedSignal=null;if($("feedInterval")){$("feedInterval").value=e.target.value;$("feedInterval").dispatchEvent(new Event("change"));}updateTerminal();});
   $("getSignalBtn")?.addEventListener("click",()=>{
     const list=currentFeed(), analysis=analyzeStable(currentKey(),list), last=list[list.length-1];
-    const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
+    const fresh=!!last && Date.now()-last.time<=30000;
     const requestedAt=Date.now();
     requestedSignal={key:currentKey(),analysis:fresh?analysis:{...analysis,direction:"WAIT",voteStrength:0,reason:"Нет свежих котировок — запроси сигнал после восстановления потока"},price:fresh?last.price:null,tickCount:list.length,requestedAt,expiresAt:requestedAt+expiryDuration()};
     window.dispatchEvent(new CustomEvent("binodex:signal", { detail: {
@@ -676,7 +678,7 @@
     const list = currentFeed();
     const analysis = analyzeStable(currentKey(), list);
     const last = list[list.length - 1];
-    const fresh = !!last && Date.now() - last.time <= Math.max(15000, intervalMs() * 2);
+    const fresh = !!last && Date.now() - last.time <= 30000;
     const expected = direction === "UP" ? "BUY" : "SELL";
     const matches = fresh && analysis.direction === direction;
     if (status) {
@@ -688,12 +690,12 @@
     }
     const signalButton = $("getSignalBtn");
     if (signalButton) signalButton.click();
-    $("orderGetSignalBtn")?.addEventListener("click", () => $("getSignalBtn")?.click());
-  document.querySelectorAll("[data-terminal-direction]").forEach(button => {
+    document.querySelectorAll("[data-terminal-direction]").forEach(button => {
       button.classList.toggle("selected", button.dataset.terminalDirection === direction);
       button.setAttribute("aria-pressed", String(button.dataset.terminalDirection === direction));
     });
   }
+  $("orderGetSignalBtn")?.addEventListener("click", () => $("getSignalBtn")?.click());
   document.querySelectorAll("[data-terminal-direction]").forEach(button => {
     button.addEventListener("click", () => requestDirectionalCheck(button.dataset.terminalDirection));
   });
