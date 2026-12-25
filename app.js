@@ -121,7 +121,7 @@
   function updateLiveStatus() {
     const list = currentFeed();
     const age = list.length ? Math.max(0, Date.now() - list[list.length - 1].time) : Infinity;
-    const fresh = age < Math.max(15000, intervalMs() * 2);
+    const fresh = age < 30000;
     const source = $("chartSourceTag");
     if (source) source.textContent = fresh ? "LIVE WS" : (list.length ? "STALE DATA" : (!selected.otc && forexMarketClosed() ? "FOREX MARKET CLOSED" : "WAITING FOR WS"));
     const p = $("chartPrice");
@@ -301,7 +301,7 @@
       }
     }
 
-    const fresh = !!last && Date.now() - last.time <= Math.max(15000, intervalMs() * 2);
+    const fresh = !!last && Date.now() - last.time <= 30000;
     if (!fresh) {
       state.direction = "WAIT";
       state.candidate = "WAIT";
@@ -473,7 +473,7 @@
     const source = $("chartSourceTag");
     const last = list[list.length - 1];
     const age = last ? Math.max(0, Date.now() - last.time) : Infinity;
-    const fresh = age < Math.max(15000, intervalMs() * 2);
+    const fresh = age < 30000;
     if (source) source.textContent = fresh ? "LIVE WS" : (list.length ? "STALE DATA" : (!selected.otc && forexMarketClosed() ? "FOREX MARKET CLOSED" : "WAITING FOR WS"));
     if ($("terminalChartPrice")) $("terminalChartPrice").textContent = last ? "Цена: " + priceFormat(last.price) : "Цена: —";
     if (!ensureTvChart()) {
@@ -676,7 +676,7 @@
     const list = currentFeed();
     const analysis = analyzeStable(currentKey(), list);
     const last = list[list.length - 1];
-    const fresh = !!last && Date.now() - last.time <= Math.max(15000, intervalMs() * 2);
+    const fresh = !!last && Date.now() - last.time <= 30000;
     const expected = direction === "UP" ? "BUY" : "SELL";
     const matches = fresh && analysis.direction === direction;
     if (status) {
