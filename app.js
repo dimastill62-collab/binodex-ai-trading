@@ -29,7 +29,9 @@
     if (!v || typeof v !== "object") return null;
     const candidate = v.data && typeof v.data === "object" ? v.data : v;
     const price = Number(candidate.price ?? candidate.close ?? candidate.last ?? candidate.rate ?? candidate.value);
-    const rawTime = Number(candidate.timestamp ?? candidate.time ?? candidate.ts ?? envelope.receivedAt ?? Date.now());
+    const rawTimestamp = candidate.timestamp ?? candidate.time ?? candidate.ts;
+    if (rawTimestamp === undefined || rawTimestamp === null || rawTimestamp === "") return null;
+    const rawTime = Number(rawTimestamp);
     if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return null;
     const time = rawTime < 1e12 ? rawTime * 1000 : rawTime;
     const now = Date.now();
