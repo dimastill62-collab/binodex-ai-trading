@@ -34,7 +34,7 @@
     const time = rawTime < 1e12 ? rawTime * 1000 : rawTime;
     const now = Date.now();
     // Reject delayed historical frames and impossible future timestamps: neither is a live quote.
-    if (time > now + 30000 || (!allowHistorical && now - time > 120000)) return null;
+    if (time > now + 30000 || (!allowHistorical && now - time > 30000)) return null;
     const rawSymbol = String(candidate.symbol || candidate.asset || "").toUpperCase();
     // Do not assign an unidentified upstream instrument to the currently selected market.
     if (!rawSymbol) return null;
@@ -394,7 +394,7 @@
       const list=feeds.get(keyOf(s.symbol,s.otc)) || [];
       const a=analyzeStable(keyOf(s.symbol,s.otc),list);
       const last=list[list.length-1];
-      const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
+      const fresh=!!last && Date.now()-last.time<=30000;
       const result={...s,...a,price:last?.price || null,count:list.length,fresh};
       // Never leave an actionable UP/DOWN signal on screen after its quote stream goes stale.
       if(!fresh){result.direction="WAIT";result.voteStrength=0;result.reason="Ожидание свежих котировок";}
@@ -542,7 +542,7 @@
 
   function updateTerminal() {
     const list=currentFeed(), last=list[list.length-1];
-    const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
+    const fresh=!!last && Date.now()-last.time<=30000;
     const snapshot=requestedSignal && requestedSignal.key===currentKey() ? requestedSignal : null;
     const a=snapshot ? snapshot.analysis : null;
     const expired=!!snapshot && Date.now()>=snapshot.expiresAt;
@@ -646,7 +646,7 @@
   $("terminalExpiry")?.addEventListener("change",e=>{requestedSignal=null;if($("feedInterval")){$("feedInterval").value=e.target.value;$("feedInterval").dispatchEvent(new Event("change"));}updateTerminal();});
   $("getSignalBtn")?.addEventListener("click",()=>{
     const list=currentFeed(), analysis=analyzeStable(currentKey(),list), last=list[list.length-1];
-    const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
+    const fresh=!!last && Date.now()-last.time<=30000;
     const requestedAt=Date.now();
     requestedSignal={key:currentKey(),analysis:fresh?analysis:{...analysis,direction:"WAIT",voteStrength:0,reason:"Нет свежих котировок — запроси сигнал после восстановления потока"},price:fresh?last.price:null,tickCount:list.length,requestedAt,expiresAt:requestedAt+expiryDuration()};
     window.dispatchEvent(new CustomEvent("binodex:signal", { detail: {
