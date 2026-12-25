@@ -507,6 +507,10 @@ wss.on("connection", (client, request) => {
       sendJson(client, { type: "error", code: "INVALID_JSON", message: "Expected a JSON message." });
       return;
     }
+    if (!message || typeof message !== "object" || Array.isArray(message)) {
+      sendJson(client, { type: "error", code: "INVALID_MESSAGE", message: "Expected a JSON object." });
+      return;
+    }
 
     if (message.type === "subscribe") {
       const sub = validSubscription(message);
