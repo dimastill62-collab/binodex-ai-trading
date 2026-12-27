@@ -354,30 +354,7 @@
   const MIN_ACCURACY_SAMPLES = 30;
   const MIN_SIGNAL_ACCURACY = 85;
   function trimJournalRows(rows, maxRows = JOURNAL_MAX_ROWS) {
-    const lanes = new Map();
-    for (const item of rows) {
-      if (!item || typeof item !== "object" || !item.key ||
-          !Number.isFinite(Number(item.duration)) ||
-          (item.direction !== "UP" && item.direction !== "DOWN")) continue;
-      const laneKey = item.key + ":" + item.duration + ":" + item.direction;
-      if (!lanes.has(laneKey)) lanes.set(laneKey, []);
-      lanes.get(laneKey).push(item);
-    }
-    const retained = [];
-    for (const lane of lanes.values()) {
-      const settled = lane.filter(item => item.result === "WIN" || item.result === "LOSS");
-      const ties = lane.filter(item => item.result === "TIE");
-      const keep = new Set(settled.slice(-JOURNAL_LANE_SAMPLES));
-      // Keep a small tie history for the journal display without letting ties
-      // reduce the 30 decisive outcomes required by the accuracy gate.
-      for (const item of ties.slice(-5)) keep.add(item);
-      for (const item of lane) if (item.result === "PENDING") keep.add(item);
-      for (const item of lane) if (keep.has(item)) retained.push(item);
-    }
-    retained.sort((a, b) => Number(a.entryTime || 0) - Number(b.entryTime || 0));
-    // Last-resort storage bound. Normal operation keeps 30 outcomes in every
-    // lane; this bound protects localStorage on unusually large market lists.
-    return retained.length > maxRows ? retained.slice(-maxRows) : retained;
+    return window.BinoDexSignalJournal.trimJournalRows(rows, maxRows, JOURNAL_LANE_SAMPLES, 5);
   }
   let journal = [];
   try {
@@ -414,26 +391,23 @@
     const cacheKey = key + ":" + duration + ":" + lane;
     const cached = journalStatsCache.get(cacheKey);
     if (cached) return cached;
-    // Each direction is qualified independently; wins in BUY cannot hide poor SELL results.
-    const settled = journal.filter(item =>
-      item.key === key && item.duration === duration &&
-      (lane === "ALL" || item.direction === lane) &&
-      (item.result === "WIN" || item.result === "LOSS")
-    ).slice(-MIN_ACCURACY_SAMPLES);
-    const wins = settled.reduce((sum, item) => sum + (item.result === "WIN" ? 1 : 0), 0);
-    const stats = {
-      samples: settled.length,
-      wins,
-      losses: settled.length - wins,
-      accuracy: settled.length ? wins / settled.length * 100 : 0
-    };
+    // Each direction is qualified independently; ties never enter the sample.
+    const stats = lane === "ALL"
+      ? (() => {
+          const settled = journal.filter(item => item.key === key && item.duration === duration &&
+            (item.result === "WIN" || item.result === "LOSS")).slice(-MIN_ACCURACY_SAMPLES);
+          const wins = settled.filter(item => item.result === "WIN").length;
+          return { samples: settled.length, wins, losses: settled.length - wins,
+            accuracy: settled.length ? wins / settled.length * 100 : 0 };
+        })()
+      : window.BinoDexSignalJournal.calculateAccuracy(journal, key, duration, lane, MIN_ACCURACY_SAMPLES);
     journalStatsCache.set(cacheKey, stats);
     return stats;
   }
   function signalPassesAccuracyGate(key, duration = expiryDuration(), direction = null) {
     if (direction !== "UP" && direction !== "DOWN") return false;
     const stats = accuracyStats(key, duration, direction);
-    return stats.samples >= MIN_ACCURACY_SAMPLES && stats.accuracy >= MIN_SIGNAL_ACCURACY;
+    return window.BinoDexSignalJournal.passesAccuracyGate(stats, MIN_ACCURACY_SAMPLES, MIN_SIGNAL_ACCURACY);
   }
 
   function renderJournal() {
