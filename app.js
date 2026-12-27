@@ -748,7 +748,6 @@
     }
     const signalButton = $("getSignalBtn");
     if (signalButton) signalButton.click();
-    $("orderGetSignalBtn")?.addEventListener("click", () => $("getSignalBtn")?.click());
   document.querySelectorAll("[data-terminal-direction]").forEach(button => {
       button.classList.toggle("selected", button.dataset.terminalDirection === direction);
       button.setAttribute("aria-pressed", String(button.dataset.terminalDirection === direction));
@@ -757,6 +756,7 @@
   document.querySelectorAll("[data-terminal-direction]").forEach(button => {
     button.addEventListener("click", () => requestDirectionalCheck(button.dataset.terminalDirection));
   });
+  $("orderGetSignalBtn")?.addEventListener("click", () => $("getSignalBtn")?.click());
   $("orderExpiry")?.addEventListener("change", event => {
     if ($("terminalExpiry")) $("terminalExpiry").value = event.target.value;
     requestedSignal = null;
