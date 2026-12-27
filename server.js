@@ -105,8 +105,25 @@ const upstreamWatchdog = setInterval(() => {
   broadcast(status());
 }, 10000);
 
+const MAX_WS_BUFFERED_BYTES = 1024 * 1024;
+
 function sendJson(socket, payload) {
-  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
+  if (socket.readyState !== WebSocket.OPEN) return false;
+  // A slow browser must not let queued market ticks grow the server heap.
+  if (socket.bufferedAmount > MAX_WS_BUFFERED_BYTES) {
+    console.warn("[WS] closing slow consumer", socket.bufferedAmount);
+    socket.close(1013, "Client cannot keep up with live feed");
+    return false;
+  }
+  try {
+    socket.send(JSON.stringify(payload), (error) => {
+      if (error) console.warn("[WS] send failed", error.message);
+    });
+    return true;
+  } catch (error) {
+    console.warn("[WS] send failed", error.message);
+    return false;
+  }
 }
 
 function status() {
@@ -128,10 +145,7 @@ function status() {
 }
 
 function broadcast(payload) {
-  const message = JSON.stringify(payload);
-  for (const client of clients) {
-    if (client.readyState === WebSocket.OPEN) client.send(message);
-  }
+  for (const client of clients) sendJson(client, payload);
 }
 
 function desiredSubscriptions() {
