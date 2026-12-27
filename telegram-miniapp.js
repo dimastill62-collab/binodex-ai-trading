@@ -100,7 +100,14 @@
       const mainButton = tg.MainButton;
       if (mainButton) {
         mainButton.setText("ПОЛУЧИТЬ СИГНАЛ");
-        mainButton.setParams({ color: "#8fcfff", text_color: "#071426", is_active: true });
+        const syncMainButton = () => {
+          const signalButton = document.getElementById("getSignalBtn");
+          const ready = !!signalButton && !signalButton.disabled;
+          mainButton.setParams({ color: ready ? "#2389ff" : "#52647b", text_color: "#ffffff", is_active: ready });
+        };
+        window.addEventListener("binarium:feedstatus", syncMainButton);
+        window.addEventListener("binarium:tick", syncMainButton);
+        syncMainButton();
         mainButton.onClick(() => {
           const signalButton = document.getElementById("getSignalBtn");
           if (signalButton && !signalButton.disabled) signalButton.click();
