@@ -88,6 +88,10 @@ function createScanner(options = {}) {
   function settleDue(state, now) {
     for (const [lane, pending] of state.pending) {
       if (now < pending.expiresAt) continue;
+      if (now - pending.expiresAt > config.maxAgeMs) {
+        state.pending.delete(lane);
+        continue;
+      }
       const change = state.prices[state.prices.length - 1] - pending.entryPrice;
       const won = pending.direction === "UP" ? change > 0 : change < 0;
       const result = change === 0 ? "TIE" : won ? "WIN" : "LOSS";
