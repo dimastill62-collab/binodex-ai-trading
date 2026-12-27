@@ -6,7 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check app.js && node --check market-feed.js && node --check telegram-miniapp.js && node --check sw.js && node --check telegram-bot.js && node --check trade-terminal-ui.js"
+    "check": "node --check server.js && node --check app.js && node --check market-feed.js && node --check telegram-miniapp.js && node --check sw.js && node --check telegram-bot.js && node --check trade-terminal-ui.js",
+    "test": "npm run check"
   },
   "engines": {
     "node": ">=20"
