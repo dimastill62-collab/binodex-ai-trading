@@ -1,5 +1,5 @@
-const CACHE="binodex-telegram-miniapp-signaljournal3";
-const VERSION="?v=20261227-signaljournal3";
+const CACHE="binarium-telegram-miniapp-signaljournal3";
+const VERSION="?v=binarium1";
 const CORE=[
   "./","./index.html","./styles.css"+VERSION,"./signal-journal-core.js"+VERSION,"./app.js"+VERSION,
   "./market-feed.js"+VERSION,"./telegram-miniapp.js"+VERSION,"./trade-terminal-ui.js"+VERSION,"./manifest.webmanifest","./icon.svg"
