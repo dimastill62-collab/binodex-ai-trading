@@ -5,6 +5,7 @@ const http = require("node:http");
 const path = require("node:path");
 const express = require("express");
 const WebSocket = require("ws");
+require("./telegram-bot");
 
 const PORT = Number(process.env.PORT) || 3000;
 const UPSTREAM_URL = process.env.BINODEX_MARKET_WS_URL ||
