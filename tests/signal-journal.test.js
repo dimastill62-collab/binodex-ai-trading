@@ -60,8 +60,8 @@ test("ties do not count as decisive samples and gate requires 30 samples plus 85
   assert.equal(passesAccuracyGate(qualified), true);
 
   const below = calculateAccuracy([
-    ...Array.from({ length: 26 }, (_, i) => row(i, "UP", "WIN")),
-    ...Array.from({ length: 4 }, (_, i) => row(30 + i, "UP", "LOSS"))
+    ...Array.from({ length: 25 }, (_, i) => row(i, "UP", "WIN")),
+    ...Array.from({ length: 5 }, (_, i) => row(30 + i, "UP", "LOSS"))
   ], "BTC", 60000, "UP");
   assert.equal(passesAccuracyGate(below), false);
 });
