@@ -6,7 +6,7 @@
   const statusBox = document.getElementById("telegramAuthStatus");
   const openButton = document.getElementById("telegramAuthOpen");
   const retryButton = document.getElementById("telegramAuthRetry");
-  const BOT_URL = "https://t.me/BinariumSignalsBot";
+  const BOT_URL = "https://t.me/BinoDexSignalsBot";
 
   const setStatus = (message, state) => {
     if (statusText) statusText.textContent = message;
