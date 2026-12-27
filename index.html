@@ -4,15 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#071426">
-  <meta name="description" content="Binarium AI — компактный терминал анализа рынка и сигналов.">
+  <meta name="description" content="Pocket Option AI — компактный терминал анализа рынка и сигналов.">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=binarium-video-terminal5">
-  <title>Binarium AI</title>
+  <link rel="stylesheet" href="styles.css?v=pocket-option-ai1">
+  <title>Pocket Option AI</title>
 </head>
 <body class="signals-page">
   <section class="telegram-auth-gate" id="telegramAuthGate" aria-live="polite">
@@ -22,7 +22,7 @@
     <div class="auth-card">
       <div class="auth-emblem"><span> B </span><i>❄</i></div>
       <div class="auth-kicker">WINTER EDITION · SECURE ACCESS</div>
-      <h1>Binarium</h1>
+      <h1>Pocket Option</h1>
       <p class="auth-lead">Торговый терминал начинается с безопасного входа.</p>
       <div class="auth-divider"><span></span>TELEGRAM IDENTITY<span></span></div>
       <div class="auth-status" id="telegramAuthStatus"><span class="auth-status-dot"></span><span id="telegramAuthStatusText">Проверяем подключение Telegram…</span></div>
@@ -30,17 +30,17 @@
       <button class="auth-retry-btn" id="telegramAuthRetry" type="button" hidden>Повторить проверку</button>
       <div class="auth-security"><span>✦</span> Защищённая проверка сессии · Без пароля</div>
     </div>
-    <div class="auth-bottom-note">Binarium · MARKET INTELLIGENCE</div>
+    <div class="auth-bottom-note">Pocket Option · MARKET INTELLIGENCE</div>
   </section>
   <main class="signals-shell">
     <header class="signals-header">
-      <a class="signals-brand" href="./"><span class="signals-mark">B</span><span><b>Binarium</b><small>MARKET SIGNALS</small></span></a>
+      <a class="signals-brand" href="./"><span class="signals-mark">B</span><span><b>Pocket Option</b><small>MARKET SIGNALS</small></span></a>
       <div class="signals-header-right"><span class="connection"><i></i><span id="connectionText">WS DATA · READ ONLY</span></span><span class="readonly-label">READ ONLY · NO BROKER ORDERS</span><span class="tg-user-chip" id="telegramUserChip" hidden>TELEGRAM</span></div>
     </header>
 
     <section class="terminal-panel panel" id="terminalPanel">
-      <div class="panel-head"><div><div class="eyebrow">BINARIUM AI · SIGNAL TERMINAL</div><h2>Торговая сигнальная панель</h2></div><span class="tag" id="panelLiveState">ОЖИДАНИЕ ДАННЫХ</span></div>
-      <div class="reference-feed-panel"><div class="reference-feed-heading"><b>СПРАВОЧНЫЕ КОТИРОВКИ</b><span id="referenceFeedState">ПОДКЛЮЧЕНИЕ…</span></div><div id="referenceQuotes" class="reference-quote-grid"><span class="reference-quote-empty">Загрузка внешних рыночных цен…</span></div><div class="reference-feed-note">Внешний источник · не официальные котировки Binarium · не использовать для входа в сделки</div></div>
+      <div class="panel-head"><div><div class="eyebrow">POCKET_OPTION AI · SIGNAL TERMINAL</div><h2>Торговая сигнальная панель</h2></div><span class="tag" id="panelLiveState">ОЖИДАНИЕ ДАННЫХ</span></div>
+      <div class="reference-feed-panel"><div class="reference-feed-heading"><b>СПРАВОЧНЫЕ КОТИРОВКИ</b><span id="referenceFeedState">ПОДКЛЮЧЕНИЕ…</span></div><div id="referenceQuotes" class="reference-quote-grid"><span class="reference-quote-empty">Загрузка внешних рыночных цен…</span></div><div class="reference-feed-note">Внешний источник · не официальные котировки Pocket Option · не использовать для входа в сделки</div></div>
       <div class="terminal-controls">
         <label>АКТИВ<select id="terminalAsset"><option value="USD/JPY|true">USD/JPY · OTC</option><option value="USD/CAD|true">USD/CAD · OTC</option><option value="EUR/USD|true">EUR/USD · OTC</option><option value="GBP/USD|true">GBP/USD · OTC</option><option value="EUR/JPY|true">EUR/JPY · OTC</option><option value="AUD/USD|true">AUD/USD · OTC</option><option value="GBP/JPY|true">GBP/JPY · OTC</option><option value="EUR/GBP|true">EUR/GBP · OTC</option><option value="USD/CHF|true">USD/CHF · OTC</option><option value="NZD/USD|true">NZD/USD · OTC</option><option value="USD/JPY|false">USD/JPY · Forex</option><option value="USD/CAD|false">USD/CAD · Forex</option><option value="EUR/USD|false">EUR/USD · Forex</option><option value="GBP/USD|false">GBP/USD · Forex</option><option value="EUR/JPY|false">EUR/JPY · Forex</option><option value="AUD/USD|false">AUD/USD · Forex</option><option value="GBP/JPY|false">GBP/JPY · Forex</option><option value="EUR/GBP|false">EUR/GBP · Forex</option><option value="USD/CHF|false">USD/CHF · Forex</option><option value="NZD/USD|false">NZD/USD · Forex</option></select></label>
         <label>ЭКСПИРАЦИЯ<select id="terminalExpiry"><option value="5s">5 секунд</option><option value="10s">10 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="45s">45 секунд</option><option value="1m" selected>1 минута</option><option value="5m">5 минут</option></select></label>
@@ -58,11 +58,11 @@
       <div class="terminal-tab-content" data-pane="journal"><div class="terminal-details" id="journalContent">Сбор статистики начнётся после подтверждения сигналов.</div></div>
       <p class="terminal-footnote">Сигнал фиксируется по нажатию кнопки и не меняется при каждом новом тике. После окончания выбранной экспирации результат помечается как истёкший. Если котировок недостаточно, система не выдаёт случайный BUY или SELL.</p>
     </section>
-    \n    <footer class="signals-footer"><span>Binarium SIGNALS</span><span>MARKET DATA · SIGNALS ONLY · READ ONLY</span></footer>
+    \n    <footer class="signals-footer"><span>Pocket Option SIGNALS</span><span>MARKET DATA · SIGNALS ONLY · READ ONLY</span></footer>
   </main>
   <script src="signal-journal-core.js?v=20261227-signaljournal3"></script>
-  <script src="app.js?v=binarium2"></script>
-  <script src="market-feed.js?v=referencefeed2"></script>
+  <script src="app.js?v=pocket-option-ai1"></script>
+  <script src="market-feed.js?v=pocket-option-ai1"></script>
   <script>
     (() => {
       const rows = new Map();
@@ -72,7 +72,7 @@
       const selectedSymbol = document.getElementById("selectedReferenceSymbol");
       const selectedPrice = document.getElementById("selectedReferencePrice");
       const selectedTime = document.getElementById("selectedReferenceTime");
-      const favoriteKey = "binarium_favorite_assets_v1";
+      const favoriteKey = "pocketoption_favorite_assets_v1";
       const favoriteToggle = document.getElementById("favoriteToggle");
       const favoriteHost = document.getElementById("favoriteAssets");
       let favorites = [];
@@ -141,7 +141,7 @@
         renderSelected();
       }
       document.getElementById("terminalAsset")?.addEventListener("change", () => { renderSelected(); renderFavorites(); });
-      window.addEventListener("binarium:reference-tick", event => {
+      window.addEventListener("pocketoption:reference-tick", event => {
         const envelope = event.detail || {};
         const raw = Array.isArray(envelope.event) ? envelope.event[1] : envelope.event || envelope.data || {};
         if (!raw || !raw.symbol || !Number.isFinite(Number(raw.price))) return;
@@ -154,11 +154,11 @@
     })();
   </script>
 
-  <script src="telegram-miniapp.js?v=binarium2"></script>
-  <script src="trade-terminal-ui.js?v=binarium2"></script>
+  <script src="telegram-miniapp.js?v=pocketoption2"></script>
+  <script src="trade-terminal-ui.js?v=pocketoption2"></script>
   <script>
     (() => {
-      const KEY = "binarium_notification_settings_v1";
+      const KEY = "pocketoption_notification_settings_v1";
       const buy = document.getElementById("notifyBuy");
       const sell = document.getElementById("notifySell");
       const telegram = document.getElementById("notifyTelegram");
@@ -260,7 +260,7 @@
           status.textContent = "Telegram: сервер уведомлений временно недоступен.";
         }
       }
-      window.addEventListener("binarium:signal", event => {
+      window.addEventListener("pocketoption:signal", event => {
         const data = event.detail || {};
         const direction = data.direction;
         if (direction !== "UP" && direction !== "DOWN") return;
@@ -271,9 +271,9 @@
         if ((direction === "UP" && settings.buy) || (direction === "DOWN" && settings.sell)) {
           if ("Notification" in window && Notification.permission === "granted") {
             try {
-              new Notification("Binarium AI · " + side, {
+              new Notification("Pocket Option AI · " + side, {
                 body: symbol + priceText + " · сигнал до " + new Date(Number(data.expiresAt || Date.now())).toLocaleTimeString(),
-                tag: "binarium-" + symbol + "-" + side,
+                tag: "pocketoption-" + symbol + "-" + side,
                 renotify: false
               });
             } catch {}
@@ -288,7 +288,7 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js?v=binarium4").catch(error => console.warn("[PWA] Service worker registration failed:", error));
+        navigator.serviceWorker.register("./sw.js?v=pocketoption4").catch(error => console.warn("[PWA] Service worker registration failed:", error));
       });
     }
   </script>
