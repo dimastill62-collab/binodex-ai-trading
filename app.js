@@ -243,14 +243,13 @@
     const strength=direction==="WAIT"?0:Math.round(Math.max(buy,sell)/26*100);
     return {direction,buy,sell,votes:Math.max(buy,sell),voteStrength:strength,reason,rsi:r,atr,mean,sd,roc:roc10,e9,e21,prices:p,indicators,groups,upGroups,downGroups};
   }
-  // Anti-flip signal gate: require 6 distinct ticks for the first signal,
-  // then hold it for at least 30 seconds and require 8 opposite ticks to switch.
-  // Neutral readings do not reset the last direction, preventing duplicate
-  // BUY/SELL alerts when the feed briefly becomes indecisive.
+  // Balanced signal cadence: modestly faster confirmation, while retaining
+  // a hold period and multi-tick reversal confirmation to prevent rapid flips.
+  // The separate 85% forward-test gate remains mandatory before publishing BUY/SELL.
   const stableSignals = new Map();
-  const SIGNAL_MIN_HOLD_MS = 30000;
-  const SIGNAL_INITIAL_CONFIRMATIONS = 6;
-  const SIGNAL_SWITCH_CONFIRMATIONS = 8;
+  const SIGNAL_MIN_HOLD_MS = 15000;
+  const SIGNAL_INITIAL_CONFIRMATIONS = 4;
+  const SIGNAL_SWITCH_CONFIRMATIONS = 5;
   const SIGNAL_NEUTRAL_EXPIRY = 12;
   function analyzeStable(key, list) {
     const raw = analyze(list);
@@ -260,7 +259,7 @@
       lastTick: "", candidate: "WAIT", streak: 0, neutralStreak: 0,
       direction: "WAIT", lastConfirmedDirection: "WAIT", strength: 0,
       confirmedAt: 0, lastChangeAt: 0,
-      reason: "Нужно 6 последовательных подтверждений"
+      reason: "Нужно 4 последовательных подтверждения"
     };
     if (!Number.isFinite(state.confirmedAt)) state.confirmedAt = 0;
     if (!Number.isFinite(state.lastChangeAt)) state.lastChangeAt = state.confirmedAt || 0;
@@ -299,7 +298,7 @@
         if (!isFirstSignal && !holdElapsed) {
           state.candidate = raw.direction;
           state.streak = 0;
-          state.reason = "Защита от смены сигнала: минимум 30 секунд удержания";
+          state.reason = "Защита от смены сигнала: минимум 15 секунд удержания";
         } else {
           if (raw.direction === state.candidate) state.streak += 1;
           else { state.candidate = raw.direction; state.streak = 1; }
@@ -708,7 +707,12 @@
     const list=currentFeed(), analysis=analyzeStable(currentKey(),list), last=list[list.length-1];
     const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
     const requestedAt=Date.now();
-    requestedSignal={key:currentKey(),analysis:fresh?analysis:{...analysis,direction:"WAIT",voteStrength:0,reason:"Нет свежих котировок — запроси сигнал после восстановления потока"},price:fresh?last.price:null,tickCount:list.length,requestedAt,expiresAt:requestedAt+expiryDuration()};
+    const accuracy = accuracyStats(currentKey(), expiryDuration());
+    const qualified = signalPassesAccuracyGate(currentKey(), expiryDuration());
+    const gatedAnalysis = fresh && (analysis.direction === "UP" || analysis.direction === "DOWN") && !qualified
+      ? {...analysis,direction:"WAIT",voteStrength:0,reason:"BUY/SELL пока скрыт: проверено "+accuracy.samples+"/30 сделок, точность "+accuracy.accuracy.toFixed(1)+"%. Нужны минимум 30 сделок и не менее 85%."}
+      : analysis;
+    requestedSignal={key:currentKey(),analysis:fresh?gatedAnalysis:{...analysis,direction:"WAIT",voteStrength:0,reason:"Нет свежих котировок — запроси сигнал после восстановления потока"},price:fresh?last.price:null,tickCount:list.length,requestedAt,expiresAt:requestedAt+expiryDuration()};
     window.dispatchEvent(new CustomEvent("binodex:signal", { detail: {
       symbol: selected.symbol, otc: selected.otc,
       direction: requestedSignal.analysis.direction,
