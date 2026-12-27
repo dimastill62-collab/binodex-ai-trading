@@ -489,7 +489,12 @@ function sendMarketHistory(client, subscription) {
   const sub = validSubscription(subscription);
   if (!sub) return;
   const key = sub.symbol + "|" + sub.otc;
-  const history = marketHistory.get(key) || [];
+  const history = (marketHistory.get(key) || []).filter(tick => {
+    const source = String(tick.source || "").toLowerCase();
+    const sourceType = String(tick.sourceType || "").toLowerCase();
+    return sourceType !== "delayed-reference" && sourceType !== "unofficial-reference" &&
+      !source.includes("exchangerate.dev") && !source.includes("yahoo finance");
+  });
   if (!history.length) return;
   const events = history.slice(-150).map(({ timestampMs, ...tick }) => ["graphic", tick]);
   sendJson(client, { type: "upstream-history", symbol: sub.symbol, otc: sub.otc, events, receivedAt: Date.now() });
