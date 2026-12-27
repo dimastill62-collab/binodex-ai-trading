@@ -46,6 +46,7 @@
         <label>ЭКСПИРАЦИЯ<select id="terminalExpiry"><option value="5s">5 секунд</option><option value="10s">10 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="45s">45 секунд</option><option value="1m" selected>1 минута</option><option value="5m">5 минут</option></select></label>
         <button class="primary-btn" id="getSignalBtn" type="button">Получить сигнал</button>
       </div>
+      <div class="terminal-favorites"><button type="button" id="favoriteToggle" class="favorite-toggle" aria-pressed="false">☆ В ИЗБРАННОЕ</button><div id="favoriteAssets" class="favorite-assets" aria-label="Избранные активы"></div></div>
       <div class="selected-reference-quote" id="selectedReferenceQuote" aria-live="polite"><div><small>ЦЕНА ВНЕШНЕГО РЫНКА</small><b id="selectedReferenceSymbol">EUR/USD</b></div><strong id="selectedReferencePrice">—</strong><span id="selectedReferenceTime">Нет свежих данных</span></div>
       <div class="terminal-result" id="terminalResult"><span class="terminal-result-label">СИГНАЛ</span><strong class="terminal-wait">ОЖИДАЕТ НАЖАТИЯ</strong><small>Нажми «Получить сигнал», чтобы выполнить анализ текущих котировок</small></div>
       <div class="terminal-tabs" role="tablist" aria-label="Разделы терминала"><button type="button" class="terminal-tab active" data-tab="signal">Сигналы</button><button type="button" class="terminal-tab" data-tab="indicators">Анализ</button><button type="button" class="terminal-tab" data-tab="forecast">Стратегия</button><button type="button" class="terminal-tab" data-tab="calendar">Календарь</button><button type="button" class="terminal-tab" data-tab="journal">Статистика</button></div>
@@ -70,6 +71,53 @@
       const selectedSymbol = document.getElementById("selectedReferenceSymbol");
       const selectedPrice = document.getElementById("selectedReferencePrice");
       const selectedTime = document.getElementById("selectedReferenceTime");
+      const favoriteKey = "binarium_favorite_assets_v1";
+      const favoriteToggle = document.getElementById("favoriteToggle");
+      const favoriteHost = document.getElementById("favoriteAssets");
+      let favorites = [];
+      try { favorites = JSON.parse(localStorage.getItem(favoriteKey) || "[]"); } catch { favorites = []; }
+      if (!Array.isArray(favorites)) favorites = [];
+      favorites = favorites.filter(x => typeof x === "string" && /^[A-Z]{3}\\/[A-Z]{3}\\|(true|false)$/.test(x)).slice(0,20);
+      const currentAssetKey = () => document.getElementById("terminalAsset")?.value || "";
+      function saveFavorites() {
+        try { localStorage.setItem(favoriteKey, JSON.stringify(favorites)); } catch {}
+      }
+      function renderFavorites() {
+        const current = currentAssetKey();
+        const active = favorites.includes(current);
+        if (favoriteToggle) {
+          favoriteToggle.textContent = active ? "★ В ИЗБРАННОМ" : "☆ В ИЗБРАННОЕ";
+          favoriteToggle.setAttribute("aria-pressed", String(active));
+          favoriteToggle.classList.toggle("is-favorite", active);
+        }
+        if (!favoriteHost) return;
+        favoriteHost.replaceChildren();
+        favorites.forEach(key => {
+          const [symbol, otc] = key.split("|");
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "favorite-chip";
+          chip.textContent = symbol + (otc === "true" ? " OTC" : "");
+          chip.setAttribute("aria-label", "Выбрать " + symbol + (otc === "true" ? " OTC" : " Forex"));
+          chip.addEventListener("click", () => {
+            const select = document.getElementById("terminalAsset");
+            if (!select || ![...select.options].some(option => option.value === key)) return;
+            select.value = key;
+            select.dispatchEvent(new Event("change", {bubbles:true}));
+            renderSelected();
+          });
+          favoriteHost.appendChild(chip);
+        });
+      }
+      favoriteToggle?.addEventListener("click", () => {
+        const key = currentAssetKey();
+        if (!key) return;
+        if (favorites.includes(key)) favorites = favorites.filter(x => x !== key);
+        else if (favorites.length < 20) favorites.push(key);
+        else { favoriteToggle.textContent = "ЛИМИТ 20 АКТИВОВ"; return; }
+        saveFavorites();
+        renderFavorites();
+      });
       function renderSelected() {
         const symbol = document.getElementById("terminalAsset")?.value?.split("|")[0] || "EUR/USD";
         const quote = rows.get(symbol);
@@ -91,7 +139,7 @@
         if (state) state.textContent = values.length ? 'ПОЛУЧЕНО: ' + values.length : 'ОЖИДАНИЕ';
         renderSelected();
       }
-      document.getElementById("terminalAsset")?.addEventListener("change", renderSelected);
+      document.getElementById("terminalAsset")?.addEventListener("change", () => { renderSelected(); renderFavorites(); });
       window.addEventListener("binarium:reference-tick", event => {
         const envelope = event.detail || {};
         const raw = Array.isArray(envelope.event) ? envelope.event[1] : envelope.event || envelope.data || {};
@@ -100,6 +148,7 @@
         rows.set(String(raw.symbol), { symbol:String(raw.symbol), price:Number(raw.price), time:stamp < 1e12 ? stamp * 1000 : stamp });
         render();
       });
+      renderFavorites();
       setInterval(render, 15000);
     })();
   </script>
