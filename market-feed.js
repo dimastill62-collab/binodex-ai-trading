@@ -167,7 +167,10 @@
         setStatus("error", data.message || "Ошибка шлюза");
       } else if (data.type === "upstream-event" || data.type === "upstream-raw") {
         setStatus("receiving", "Получено событие upstream. Котировки передаются в терминал.");
-        if (data.type === "upstream-event") window.dispatchEvent(new CustomEvent("binarium:tick", { detail: data }));
+        if (data.type === "upstream-event") {
+          if (data.namespace === "/reference") window.dispatchEvent(new CustomEvent("binarium:reference-tick", { detail: data }));
+          else window.dispatchEvent(new CustomEvent("binarium:tick", { detail: data }));
+        }
       }
       log(data);
     });
