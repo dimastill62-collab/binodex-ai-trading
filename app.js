@@ -346,7 +346,15 @@
 
   // Forward-test journal: each expiry runs its own non-overlapping live test window.
   // A new sample starts only after the prior sample for that expiry has settled.
-  const JOURNAL_KEY = "binodex_signal_forward_journal_v1";
+  const LEGACY_JOURNAL_KEY = "binodex_signal_forward_journal_v1";
+  const JOURNAL_KEY = "binarium_signal_forward_journal_v1";
+  try {
+    if (!localStorage.getItem(JOURNAL_KEY)) {
+      const legacyJournal = localStorage.getItem(LEGACY_JOURNAL_KEY);
+      if (legacyJournal) localStorage.setItem(JOURNAL_KEY, legacyJournal);
+    }
+    localStorage.removeItem(LEGACY_JOURNAL_KEY);
+  } catch {}
   // Retain a complete rolling window per asset/expiry/direction instead of a
   // global FIFO, which previously let busy symbols evict quieter symbols.
   const JOURNAL_MAX_ROWS = 24000;
@@ -768,6 +776,12 @@
       result.innerHTML='<span class="terminal-result-label">'+label+' · '+safe(selected.symbol)+(selected.otc?' OTC':' FOREX')+'</span><strong class="terminal-'+cls+'">'+headline+'</strong><small>'+small+'</small>';
     }
     if($("panelLiveState"))$("panelLiveState").textContent=fresh?"LIVE DATA":"ОЖИДАНИЕ ДАННЫХ";
+    const signalButton = $("getSignalBtn");
+    if (signalButton) {
+      signalButton.disabled = !fresh;
+      signalButton.textContent = fresh ? "ПОЛУЧИТЬ СИГНАЛ" : "ОЖИДАНИЕ КОТИРОВОК";
+      signalButton.setAttribute("aria-label", fresh ? "Получить сигнал по свежим котировкам" : "Ожидание свежих котировок");
+    }
     const orderCard = $("orderSignalCard");
     if (orderCard) {
       const headline = snapshot && fresh && !expired && hasSignal ? (direction === "UP" ? "▲ BUY" : "▼ SELL") : snapshot && expired ? "ИСТЁК" : snapshot && fresh ? "WAIT" : "ОЖИДАНИЕ";
