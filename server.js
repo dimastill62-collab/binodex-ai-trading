@@ -7,6 +7,7 @@ const express = require("express");
 const WebSocket = require("ws");
 const telegramBot = require("./telegram-bot");
 const { createScanner } = require("./background-signal-scanner");
+const { FX_REFERENCE_CURRENCIES, buildFxReferenceQuotes } = require("./reference-quote-core");
 
 const PORT = Number(process.env.PORT) || 3000;
 const UPSTREAM_URL = process.env.BINARIUM_MARKET_WS_URL || "";
@@ -144,7 +145,12 @@ function status() {
     upstreamConfigured: Boolean(UPSTREAM_URL),
     referenceFeedState,
     referenceLastUpdateAt,
-    referenceSource: "Yahoo Finance · unofficial reference only",
+    referenceLastError,
+    referenceSource: "Exchangerate.dev (FX · free · approx. 15 min delayed) + Yahoo Finance (crypto · unofficial)",
+    referenceProviders: {
+      fx: { state: fxReferenceFeedState, lastUpdateAt: fxReferenceLastUpdateAt, lastError: fxReferenceLastError, source: "Exchangerate.dev · free indicative · approx. 15 min delayed", officialBinarium: false },
+      crypto: { state: cryptoReferenceFeedState, lastUpdateAt: cryptoReferenceLastUpdateAt, lastError: cryptoReferenceLastError, source: "Yahoo Finance · unofficial reference only", officialBinarium: false }
+    },
     state: upstreamState,
     connectedClients: clients.size,
     activeSubscriptions: subscriptions.size,
@@ -342,49 +348,111 @@ function connectUpstream() {
 }
 
 
- // External reference prices only; these are not Binarium/Leverate or OTC quotes.
-const REFERENCE_MARKETS = [["EUR/USD","EURUSD=X"],["GBP/USD","GBPUSD=X"],["USD/JPY","JPY=X"],["USD/CHF","CHF=X"],["USD/CAD","CAD=X"],["AUD/USD","AUDUSD=X"],["NZD/USD","NZDUSD=X"],["EUR/GBP","EURGBP=X"],["BTC","BTC-USD"],["ETH","ETH-USD"]];
+// External reference prices only; never treat these as Binarium, Leverate or OTC quotes.
+const REFERENCE_CRYPTO_MARKETS = [["BTC","BTC-USD"],["ETH","ETH-USD"]];
 let referenceFeedState = "starting";
 let referenceLastUpdateAt = null;
 let referenceLastError = null;
-let referencePollBusy = false;
-async function pollReferenceQuotes() {
-  if (referencePollBusy) return;
-  referencePollBusy = true;
+let fxReferenceFeedState = "starting";
+let fxReferenceLastUpdateAt = null;
+let fxReferenceLastError = null;
+let cryptoReferenceFeedState = "starting";
+let cryptoReferenceLastUpdateAt = null;
+let cryptoReferenceLastError = null;
+let fxReferencePollBusy = false;
+let cryptoReferencePollBusy = false;
+
+function refreshReferenceFeedStatus() {
+  const states = [fxReferenceFeedState, cryptoReferenceFeedState];
+  referenceFeedState = states.some(value => value === "connected")
+    ? "connected"
+    : states.every(value => value === "unavailable" || value === "error") ? "unavailable" : "starting";
+  const errors = [fxReferenceLastError, cryptoReferenceLastError].filter(Boolean);
+  referenceLastError = errors.length ? errors.join(" · ") : null;
+  if (!UPSTREAM_URL) upstreamState = referenceFeedState === "connected" ? "external-reference" : "source-not-configured";
+}
+
+async function pollFxReferenceQuotes() {
+  if (fxReferencePollBusy) return;
+  fxReferencePollBusy = true;
   try {
-    const results = await Promise.allSettled(REFERENCE_MARKETS.map(async ([symbol, yahooSymbol]) => {
+    const symbols = FX_REFERENCE_CURRENCIES.join(",");
+    const url = "https://api.exchangerate.dev/v1/latest/USD?symbols=" + encodeURIComponent(symbols);
+    const response = await fetch(url, { headers: { "Accept": "application/json" }, signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error("Exchangerate.dev HTTP " + response.status);
+    const body = await response.json();
+    if (body?.result !== "success") throw new Error("Exchangerate.dev returned an unsuccessful response");
+    const quotes = buildFxReferenceQuotes(body);
+    if (!quotes.length) throw new Error("Exchangerate.dev returned no usable FX pairs");
+    let received = 0;
+    for (const tick of quotes) {
+      const saved = rememberMarketEvent(tick, tick.source);
+      if (!saved) continue;
+      broadcast({ type: "upstream-event", namespace: "/reference", event: ["reference-tick", saved], receivedAt: Date.now(), source: tick.source });
+      received += 1;
+    }
+    if (!received) throw new Error("No FX reference quotes passed validation");
+    fxReferenceFeedState = "connected";
+    fxReferenceLastUpdateAt = Date.now();
+    fxReferenceLastError = null;
+    referenceLastUpdateAt = fxReferenceLastUpdateAt;
+    refreshReferenceFeedStatus();
+    broadcast({ ...status(), message: "Free indicative FX reference rates received; approx. 15-minute delay; not Binarium quotes." });
+  } catch (error) {
+    fxReferenceFeedState = "error";
+    fxReferenceLastError = error.message;
+    refreshReferenceFeedStatus();
+    broadcast({ ...status(), message: "FX reference feed: " + error.message });
+    console.warn("[REFERENCE FX]", error.message);
+  } finally { fxReferencePollBusy = false; }
+}
+
+async function pollCryptoReferenceQuotes() {
+  if (cryptoReferencePollBusy) return;
+  cryptoReferencePollBusy = true;
+  try {
+    const results = await Promise.allSettled(REFERENCE_CRYPTO_MARKETS.map(async ([symbol, yahooSymbol]) => {
       const url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yahooSymbol) + "?range=1d&interval=1m";
-      const response = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; BinariumAI-ReferenceFeed/1.0)", "Accept": "application/json" }, signal: AbortSignal.timeout(8000) });
+      const response = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; BinoDexAI-ReferenceFeed/1.0)", "Accept": "application/json" }, signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new Error("Yahoo HTTP " + response.status);
       const body = await response.json();
       const meta = body?.chart?.result?.[0]?.meta;
       const price = Number(meta?.regularMarketPrice), timestamp = Number(meta?.regularMarketTime);
       if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(timestamp)) throw new Error("No usable quote for " + symbol);
-      return { symbol, price, timestamp, source: "Yahoo Finance (unofficial reference)", otc: false };
+      return { symbol, price, timestamp, receivedAt: Date.now(), source: "Yahoo Finance (unofficial crypto reference)", sourceType: "unofficial-reference", isOfficialBinarium: false, otc: false };
     }));
     let received = 0;
     for (const result of results) {
       if (result.status !== "fulfilled") continue;
       const tick = result.value;
-      rememberMarketEvent(tick);
-      broadcast({ type: "upstream-event", namespace: "/reference", event: ["reference-tick", tick], receivedAt: Date.now(), source: tick.source });
+      const saved = rememberMarketEvent(tick, tick.source);
+      if (!saved) continue;
+      broadcast({ type: "upstream-event", namespace: "/reference", event: ["reference-tick", saved], receivedAt: Date.now(), source: tick.source });
       received += 1;
     }
-    referenceFeedState = received ? "connected" : "unavailable";
-    referenceLastUpdateAt = received ? Date.now() : referenceLastUpdateAt;
-    referenceLastError = received ? null : "No usable reference quotes returned.";
-    if (!UPSTREAM_URL) upstreamState = received ? "external-reference" : "source-not-configured";
-    broadcast({ ...status(), message: received ? "External reference prices received; not official Binarium quotes." : referenceLastError });
+    if (!received) throw new Error("No usable Yahoo crypto reference quotes returned");
+    cryptoReferenceFeedState = "connected";
+    cryptoReferenceLastUpdateAt = Date.now();
+    cryptoReferenceLastError = null;
+    referenceLastUpdateAt = cryptoReferenceLastUpdateAt;
+    refreshReferenceFeedStatus();
+    broadcast({ ...status(), message: "Unofficial crypto reference prices received; not Binarium quotes." });
   } catch (error) {
-    referenceFeedState = "error";
-    referenceLastError = error.message;
-    if (!UPSTREAM_URL) upstreamState = "source-not-configured";
-    broadcast({ ...status(), message: error.message });
-  } finally { referencePollBusy = false; }
+    cryptoReferenceFeedState = "error";
+    cryptoReferenceLastError = error.message;
+    refreshReferenceFeedStatus();
+    broadcast({ ...status(), message: "Crypto reference feed: " + error.message });
+    console.warn("[REFERENCE CRYPTO]", error.message);
+  } finally { cryptoReferencePollBusy = false; }
 }
-const referencePollTimer = setInterval(() => { void pollReferenceQuotes(); }, 30000);
-referencePollTimer.unref();
-setTimeout(() => { void pollReferenceQuotes(); }, 1500).unref();
+
+// The free FX tier is delayed by about 15 minutes; polling more often adds no value.
+// One shared server-side request every 15 minutes stays well below its no-key quota.
+const fxReferencePollTimer = setInterval(() => { void pollFxReferenceQuotes(); }, 15 * 60 * 1000);
+fxReferencePollTimer.unref();
+const cryptoReferencePollTimer = setInterval(() => { void pollCryptoReferenceQuotes(); }, 60000);
+cryptoReferencePollTimer.unref();
+setTimeout(() => { void pollFxReferenceQuotes(); void pollCryptoReferenceQuotes(); }, 1500).unref();
 
 function rememberMarketEvent(event, sourceLabel = "configured-upstream-unverified") {
   let value = Array.isArray(event) ? event[1] : event;
@@ -558,7 +626,11 @@ app.get("/api/markets", (_req, res) => {
       ? (Number(last.timestamp) < 1e12 ? Number(last.timestamp) * 1000 : Number(last.timestamp))
       : null;
     const lastTickAgeMs = lastTickAt == null ? null : Math.max(0, now - lastTickAt);
-    const fresh = lastTickAgeMs != null && lastTickAgeMs <= freshnessThresholdMs;
+    const quoteSource = last?.source || (UPSTREAM_URL ? "Configured upstream · source not verified" : "Unknown source");
+    const sourceLower = String(quoteSource).toLowerCase();
+    const isDelayedReference = sourceLower.includes("exchangerate.dev");
+    const allowedAgeMs = isDelayedReference ? 30 * 60 * 1000 : freshnessThresholdMs;
+    const fresh = lastTickAgeMs != null && lastTickAgeMs <= allowedAgeMs && last?.providerStale !== true;
     return {
       symbol: symbol + (otc === "true" ? "-OTC" : ""),
       baseSymbol: symbol,
@@ -568,9 +640,12 @@ app.get("/api/markets", (_req, res) => {
       lastTimestamp: last?.timestamp ?? null,
       lastTickAt,
       lastTickAgeMs,
+      receivedAt: last?.receivedAt ?? null,
+      marketSession: last?.marketSession ?? null,
+      providerStale: last?.providerStale === true,
       fresh,
-      quoteState: !fresh ? "STALE" : (String(last?.source || "").toLowerCase().includes("yahoo") ? "FRESH_REFERENCE" : "FRESH_UPSTREAM_UNVERIFIED"),
-      quoteSource: last?.source || (UPSTREAM_URL ? "Configured upstream · source not verified" : "Unknown source")
+      quoteState: !fresh ? "STALE" : isDelayedReference ? "DELAYED_REFERENCE" : sourceLower.includes("yahoo") ? "FRESH_REFERENCE" : "FRESH_UPSTREAM_UNVERIFIED",
+      quoteSource
     };
   }).sort((a, b) => a.symbol.localeCompare(b.symbol));
   const freshMarkets = markets.filter(market => market.fresh).length;
@@ -582,6 +657,35 @@ app.get("/api/markets", (_req, res) => {
     freshMarkets,
     staleMarkets: markets.length - freshMarkets,
     markets
+  });
+});
+
+app.get("/api/reference-quotes", (_req, res) => {
+  res.set("Access-Control-Allow-Origin", "*");
+  res.set("Cache-Control", "no-store");
+  const quotes = [...marketHistory.values()].map(rows => rows[rows.length - 1]).filter(Boolean)
+    .filter(row => String(row.source || "").toLowerCase().includes("exchangerate.dev") || String(row.source || "").toLowerCase().includes("yahoo finance"))
+    .map(row => ({
+      symbol: row.symbol,
+      price: row.price,
+      timestamp: row.timestamp,
+      receivedAt: row.receivedAt || null,
+      source: row.source,
+      sourceType: row.sourceType || "unofficial-reference",
+      delayMinutes: row.delayMinutes || null,
+      marketSession: row.marketSession || null,
+      providerStale: row.providerStale === true,
+      officialBinarium: false,
+      otc: false
+    })).sort((a, b) => a.symbol.localeCompare(b.symbol));
+  res.json({
+    ok: true,
+    source: "External indicative reference data only",
+    officialBinarium: false,
+    useForTrading: false,
+    fx: { provider: "Exchangerate.dev", plan: "free", expectedDelayMinutes: 15, state: fxReferenceFeedState, lastUpdateAt: fxReferenceLastUpdateAt, lastError: fxReferenceLastError, attribution: "https://exchangerate.dev" },
+    crypto: { provider: "Yahoo Finance", state: cryptoReferenceFeedState, lastUpdateAt: cryptoReferenceLastUpdateAt, lastError: cryptoReferenceLastError },
+    quotes
   });
 });
 
