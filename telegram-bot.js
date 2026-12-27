@@ -1,0 +1,156 @@
+"use strict";
+
+// Minimal Telegram Bot API long-polling client. No extra dependency required.
+const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const APP_URL = process.env.TELEGRAM_MINI_APP_URL || "https://binodex-ai-market-terminal.onrender.com/";
+const API_BASE = "https://api.telegram.org/bot" + TOKEN;
+const PORT = Number(process.env.PORT) || 3000;
+let offset = 0;
+let stopped = false;
+let retryDelay = 2000;
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+}
+
+async function telegram(method, payload = {}, timeoutMs = 35000) {
+  const response = await fetch(API_BASE + "/" + method, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error(result.description || ("Telegram HTTP " + response.status));
+  return result.result;
+}
+
+async function send(chatId, text, extra = {}) {
+  return telegram("sendMessage", {
+    chat_id: chatId,
+    text,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    ...extra
+  });
+}
+
+async function getMarketStatus() {
+  const response = await fetch("http://127.0.0.1:" + PORT + "/api/health", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(5000)
+  });
+  if (!response.ok) throw new Error("Market API HTTP " + response.status);
+  return response.json();
+}
+
+async function getMarkets() {
+  const response = await fetch("http://127.0.0.1:" + PORT + "/api/markets", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(7000)
+  });
+  if (!response.ok) throw new Error("Markets API HTTP " + response.status);
+  return response.json();
+}
+
+async function handleUpdate(update) {
+  const message = update.message;
+  if (!message?.chat?.id || typeof message.text !== "string") return;
+  const chatId = message.chat.id;
+  const text = message.text.trim();
+  const command = text.split(/\s+/, 1)[0].split("@")[0].toLowerCase();
+
+  if (command === "/start") {
+    return send(chatId,
+      "❄️ <b>BinoDex AI Signals</b>\n\n" +
+      "Привет! Я бот рыночного терминала BinoDex. Здесь можно проверить состояние потока котировок и открыть Mini App.\n\n" +
+      "Важно: бот показывает аналитику, не открывает сделки и не обещает гарантированную точность.",
+      { reply_markup: { inline_keyboard: [[{ text: "Открыть BinoDex Terminal", web_app: { url: APP_URL } }]] } }
+    );
+  }
+  if (command === "/help") {
+    return send(chatId,
+      "<b>Команды BinoDex</b>\n" +
+      "/start — главное меню\n" +
+      "/terminal — открыть торговый терминал\n" +
+      "/status — состояние подключения к котировкам\n" +
+      "/markets — список реально наблюдаемых активов\n" +
+      "/signal — открыть панель ручного анализа\n" +
+      "/help — помощь\n\n" +
+      "Сигналы не являются гарантией результата. Автоматической торговли нет."
+    );
+  }
+  if (command === "/terminal" || command === "/signal") {
+    return send(chatId, "Открой терминал, чтобы выбрать актив и экспирацию и запросить анализ текущих котировок.", {
+      reply_markup: { inline_keyboard: [[{ text: "Открыть терминал", web_app: { url: APP_URL } }]] }
+    });
+  }
+  if (command === "/status") {
+    try {
+      const status = await getMarketStatus();
+      const age = status.tickAgeMs == null ? "нет тиков" : Math.round(status.tickAgeMs / 1000) + " сек. назад";
+      return send(chatId,
+        "<b>Состояние BinoDex</b>\n" +
+        "WebSocket: <b>" + escapeHtml(status.state || "unknown") + "</b>\n" +
+        "Получено событий: <b>" + Number(status.tickFrameCount || 0) + "</b>\n" +
+        "Наблюдаемых рынков: <b>" + Number(status.observedMarkets || 0) + "</b>\n" +
+        "Последний тик: <b>" + escapeHtml(age) + "</b>\n" +
+        "Режим: только чтение; ордера отключены."
+      );
+    } catch (error) {
+      return send(chatId, "Не удалось получить статус рынка: " + escapeHtml(error.message));
+    }
+  }
+  if (command === "/markets") {
+    try {
+      const result = await getMarkets();
+      const live = (result.markets || []).filter(m => m.fresh);
+      const sample = live.slice(0, 15).map(m => "• " + escapeHtml(m.symbol) + " — " + escapeHtml(m.lastPrice)).join("\n");
+      return send(chatId,
+        "<b>Наблюдаемые рынки</b>\n" +
+        "Всего: <b>" + Number(result.count || 0) + "</b> · LIVE: <b>" + live.length + "</b>\n" +
+        (sample || "Пока нет свежих котировок.") +
+        (live.length > 15 ? "\n…и ещё " + (live.length - 15) : "") +
+        "\n\nПоказываются только активы с фактически полученными котировками."
+      );
+    } catch (error) {
+      return send(chatId, "Не удалось загрузить рынки: " + escapeHtml(error.message));
+    }
+  }
+  if (text.startsWith("/")) return send(chatId, "Неизвестная команда. Напиши /help.");
+}
+
+async function poll() {
+  while (!stopped) {
+    try {
+      const updates = await telegram("getUpdates", { offset, timeout: 25, allowed_updates: ["message"] }, 35000);
+      retryDelay = 2000;
+      for (const update of updates) {
+        offset = Math.max(offset, Number(update.update_id) + 1);
+        try { await handleUpdate(update); }
+        catch (error) { console.error("[TELEGRAM] update handling failed:", error.message); }
+      }
+    } catch (error) {
+      console.error("[TELEGRAM] polling failed:", error.message);
+      await new Promise(resolve => setTimeout(resolve, retryDelay));
+      retryDelay = Math.min(retryDelay * 2, 30000);
+    }
+  }
+}
+
+if (TOKEN) {
+  console.log("[TELEGRAM] bot polling enabled");
+  telegram("setMyCommands", { commands: [
+    { command: "start", description: "Главное меню" },
+    { command: "terminal", description: "Открыть терминал" },
+    { command: "status", description: "Статус котировок" },
+    { command: "markets", description: "Наблюдаемые активы" },
+    { command: "signal", description: "Открыть панель сигналов" },
+    { command: "help", description: "Помощь" }
+  ] }).catch(error => console.error("[TELEGRAM] command menu setup failed:", error.message));
+  poll();
+} else {
+  console.warn("[TELEGRAM] TELEGRAM_BOT_TOKEN is not set; bot polling is disabled.");
+}
+
+module.exports = { stop: () => { stopped = true; } };

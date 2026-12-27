@@ -5,6 +5,7 @@ const http = require("node:http");
 const path = require("node:path");
 const express = require("express");
 const WebSocket = require("ws");
+require("./telegram-bot");
 
 const PORT = Number(process.env.PORT) || 3000;
 const UPSTREAM_URL = process.env.BINODEX_MARKET_WS_URL ||
@@ -17,7 +18,7 @@ app.disable("x-powered-by");
 
 // Telegram Mini App is hosted separately from the market gateway.
 // Allow only the production Mini App origin to call the identity endpoint.
-const MINI_APP_ORIGIN = process.env.BINODEX_MINI_APP_ORIGIN || "https://binodex-ai-trading.onrender.com";
+const MINI_APP_ORIGIN = process.env.BINODEX_MINI_APP_ORIGIN || "https://binodex-ai-market-terminal.onrender.com";
 app.use((req, res, next) => {
   const origin = req.get("Origin");
   if (origin === MINI_APP_ORIGIN) {

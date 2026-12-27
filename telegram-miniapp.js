@@ -35,6 +35,8 @@
     return;
   }
 
+  root.classList.add("telegram-miniapp");
+
   try {
     tg.ready();
     tg.expand();
@@ -59,7 +61,7 @@
     // The Mini App is a static site. Its fallback serves index.html with HTTP 200
     // for unknown /api routes, so never probe window.location.origin here.
     // Authenticate against the dedicated Node backend directly.
-    const origins = ["https://binodex-ai-trading-server.onrender.com"];
+    const origins = ["https://binodex-ai-market-terminal.onrender.com"];
     let lastError = null;
     for (const origin of origins) {
       try {
@@ -94,6 +96,17 @@
       }
       const user = result.user;
       const firstName = user.first_name || "Пользователь";
+      // Use Telegram's native bottom action as a shortcut to the existing signal flow.
+      const mainButton = tg.MainButton;
+      if (mainButton) {
+        mainButton.setText("ПОЛУЧИТЬ СИГНАЛ");
+        mainButton.setParams({ color: "#8fcfff", text_color: "#071426", is_active: true });
+        mainButton.onClick(() => {
+          const signalButton = document.getElementById("getSignalBtn");
+          if (signalButton && !signalButton.disabled) signalButton.click();
+        });
+        mainButton.show();
+      }
       const note = document.getElementById("telegramLaunchNote");
       const chip = document.getElementById("telegramUserChip");
       if (note) note.hidden = false;
