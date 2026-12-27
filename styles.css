@@ -532,3 +532,165 @@ html.telegram-miniapp .audit-row {
 
 /* Signals-only layout: chart uses the full terminal width; order-entry panel removed. */
 .trade-terminal-layout{grid-template-columns:minmax(0,1fr)!important}
+
+
+/* Telegram Mini App mobile workspace polish */
+html.telegram-miniapp,
+html.telegram-miniapp body {
+  min-height: 100%;
+  overscroll-behavior-y: contain;
+}
+html.telegram-miniapp body {
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+html.telegram-miniapp .signals-shell {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+}
+html.telegram-miniapp .signals-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding-top: max(10px, env(safe-area-inset-top));
+  background: rgba(7, 20, 38, .94);
+  border-bottom: 1px solid #1c3551;
+  backdrop-filter: blur(16px);
+}
+html.telegram-miniapp .signals-intro {
+  padding-top: 18px;
+  padding-bottom: 14px;
+}
+html.telegram-miniapp .signals-intro p {
+  max-width: 720px;
+}
+html.telegram-miniapp .terminal-panel {
+  scroll-margin-top: 76px;
+}
+html.telegram-miniapp .terminal-tabs {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 8px 0;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+html.telegram-miniapp .terminal-tabs::-webkit-scrollbar {
+  display: none;
+}
+html.telegram-miniapp .terminal-tab {
+  flex: 0 0 auto;
+  min-height: 38px;
+}
+html.telegram-miniapp .terminal-controls select,
+html.telegram-miniapp .tv-chart-toolbar select {
+  min-height: 42px;
+}
+html.telegram-miniapp #getSignalBtn {
+  min-height: 46px;
+}
+html.telegram-miniapp #candleChart {
+  min-height: 300px;
+}
+html.telegram-miniapp .signals-scanner {
+  scroll-margin-top: 76px;
+}
+@media (max-width: 680px) {
+  html.telegram-miniapp .signals-shell {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  html.telegram-miniapp .signals-header {
+    gap: 8px;
+    padding-bottom: 10px;
+  }
+  html.telegram-miniapp .signals-header-right {
+    gap: 6px;
+  }
+  html.telegram-miniapp .readonly-label {
+    display: none;
+  }
+  html.telegram-miniapp .signals-intro {
+    min-height: 0;
+    margin-bottom: 10px;
+  }
+  html.telegram-miniapp .signals-orbit {
+    display: none;
+  }
+  html.telegram-miniapp .signals-intro h1 {
+    font-size: clamp(23px, 7vw, 32px);
+  }
+  html.telegram-miniapp .terminal-panel {
+    padding: 13px;
+    border-radius: 14px;
+  }
+  html.telegram-miniapp .terminal-panel .panel-head {
+    align-items: flex-start;
+    gap: 8px;
+  }
+  html.telegram-miniapp .terminal-panel .panel-head h2 {
+    font-size: 15px;
+  }
+  html.telegram-miniapp .terminal-panel .terminal-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 9px;
+  }
+  html.telegram-miniapp .terminal-panel .terminal-controls label {
+    min-width: 0;
+  }
+  html.telegram-miniapp .terminal-panel .terminal-controls button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  html.telegram-miniapp .terminal-chart-meta,
+  html.telegram-miniapp .tv-chart-toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  html.telegram-miniapp .tv-chart-toolbar label {
+    min-width: calc(50% - 5px);
+    flex: 1;
+  }
+  html.telegram-miniapp #candleChart {
+    min-height: 270px;
+  }
+  html.telegram-miniapp .signal-summary {
+    gap: 8px;
+  }
+  html.telegram-miniapp .signal-summary article {
+    min-width: 0;
+    padding: 12px 9px;
+  }
+  html.telegram-miniapp .signals-scanner .panel-head {
+    display: grid;
+    gap: 12px;
+  }
+  html.telegram-miniapp .scanner-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  html.telegram-miniapp .scanner-actions .market-search {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 380px) {
+  html.telegram-miniapp .signals-brand small {
+    display: none;
+  }
+  html.telegram-miniapp .signals-intro p {
+    font-size: 11px;
+  }
+  html.telegram-miniapp .terminal-panel .terminal-controls {
+    grid-template-columns: 1fr;
+  }
+  html.telegram-miniapp .terminal-panel .terminal-controls button {
+    grid-column: auto;
+  }
+  html.telegram-miniapp .signal-summary {
+    grid-template-columns: 1fr;
+  }
+}
