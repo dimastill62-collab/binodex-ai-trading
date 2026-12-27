@@ -62,7 +62,8 @@
     processJournalTick(tick);
     const confirmed = stableSignals.get(k);
     if (confirmed && (confirmed.direction === "UP" || confirmed.direction === "DOWN") &&
-        confirmed.confirmedAt && confirmed.lastEmittedAt !== confirmed.confirmedAt) {
+        confirmed.confirmedAt && confirmed.lastEmittedAt !== confirmed.confirmedAt &&
+        signalPassesAccuracyGate(k, expiryDuration())) {
       confirmed.lastEmittedAt = confirmed.confirmedAt;
       const requestedAt = Date.now();
       window.dispatchEvent(new CustomEvent("binodex:signal", { detail: {
@@ -343,20 +344,33 @@
   // Forward-test journal: entries are recorded at the first confirmed signal
   // and settled only on a later live tick at/after the chosen expiry.
   const JOURNAL_KEY = "binodex_signal_forward_journal_v1";
+  const JOURNAL_MAX_ROWS = 5000;
+  const MIN_ACCURACY_SAMPLES = 30;
+  const MIN_SIGNAL_ACCURACY = 85;
   let journal = [];
   const journalLastDirection = new Map();
   try {
     const saved = JSON.parse(localStorage.getItem(JOURNAL_KEY) || "[]");
-    if (Array.isArray(saved)) journal = saved.filter(x => x && typeof x === "object").slice(-200);
+    if (Array.isArray(saved)) journal = saved.filter(x => x && typeof x === "object").slice(-JOURNAL_MAX_ROWS);
   } catch { journal = []; }
   for (const item of journal) journalLastDirection.set(item.key, item.direction);
   function saveJournal() {
-    try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal.slice(-200))); } catch {}
+    try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal.slice(-JOURNAL_MAX_ROWS))); } catch {}
   }
   function expiryDuration() {
     const v = $("terminalExpiry")?.value || "1m";
     return ({ "5s":5000,"10s":10000,"15s":15000,"30s":30000,"45s":45000,"1m":60000,"5m":300000 })[v] || 60000;
   }
+  function accuracyStats(key, duration = expiryDuration()) {
+    const rows = journal.filter(x => x.key === key && x.duration === duration && (x.result === "WIN" || x.result === "LOSS"));
+    const wins = rows.filter(x => x.result === "WIN").length;
+    return { samples: rows.length, wins, accuracy: rows.length ? wins / rows.length * 100 : 0 };
+  }
+  function signalPassesAccuracyGate(key, duration = expiryDuration()) {
+    const stats = accuracyStats(key, duration);
+    return stats.samples >= MIN_ACCURACY_SAMPLES && stats.accuracy >= MIN_SIGNAL_ACCURACY;
+  }
+
   function renderJournal() {
     const host = $("journalContent");
     if (!host) return;
@@ -365,17 +379,17 @@
     const losses = settled.filter(x => x.result === "LOSS").length;
     const ties = journal.filter(x => x.result === "TIE").length;
     const pending = journal.filter(x => x.result === "PENDING").length;
-    const accuracy = wins + losses >= 30 ? (wins / (wins + losses) * 100).toFixed(1) + "%" : "Мало данных";
+    const accuracy = wins + losses >= MIN_ACCURACY_SAMPLES ? (wins / (wins + losses) * 100).toFixed(1) + "%" : "Мало данных";
     const recent = journal.slice(-12).reverse();
     const horizons=[5000,10000,15000,30000,45000,60000,300000];
     const horizonStats=horizons.map(ms=>{
       const rows=journal.filter(x=>x.duration===ms&&(x.result==="WIN"||x.result==="LOSS"));
       const w=rows.filter(x=>x.result==="WIN").length,l=rows.length-w;
-      const pct=rows.length>=30?(w/rows.length*100).toFixed(1)+"%":"Недостаточно данных";
+      const pct=rows.length>=MIN_ACCURACY_SAMPLES?(w/rows.length*100).toFixed(1)+"%":"Недостаточно данных";
       return '<div class="expiry-stat"><small>'+Math.round(ms/1000)+' СЕК.</small><b>'+pct+'</b><span>'+w+' / '+l+' · '+rows.length+'</span></div>';
     }).join("");
     host.innerHTML = '<div class="terminal-metrics"><div>ЗАВЕРШЕНО <b>'+settled.length+'</b></div><div>ОБЩАЯ ТОЧНОСТЬ <b>'+accuracy+'</b></div><div>ПОБЕДЫ / ПОТЕРИ <b>'+wins+' / '+losses+'</b></div><div>НИЧЬИ / ОЖИДАЮТ <b>'+ties+' / '+pending+'</b></div></div>' +
-      '<p class="terminal-details">Каждый подтверждённый сигнал одновременно проверяется на семи экспирациях. Точность по горизонту появляется после 30 завершённых наблюдений. Это тест по последующим котировкам, не доходность и не гарантия.</p>' +
+      '<p class="terminal-details">Фильтр допускает сигнал только если по этому активу и выбранной экспирации есть минимум 30 завершённых проверок и фактическая точность не ниже 85%. Пока статистики нет или порог не достигнут — показывается WAIT. Результат теста по котировкам не гарантирует будущую точность.</p>' +
       '<div class="expiry-matrix">'+horizonStats+'</div>' +
       (recent.length ? recent.map(x => '<div class="market-row"><span class="asset">'+safe(x.symbol)+(x.otc?' · OTC':'')+'<small>'+x.direction+' · '+new Date(x.entryTime).toLocaleString()+' · '+Math.round(x.duration/1000)+' сек.</small></span><span class="price">'+priceFormat(x.entryPrice)+' → '+(x.exitPrice==null?'ожидание':priceFormat(x.exitPrice))+'</span><span class="signal '+(x.result==='WIN'?'up':x.result==='LOSS'?'down':'wait')+'">'+x.result+'</span></div>').join('') : '<div class="empty-state">Пока нет записей. Сигналы будут записываться автоматически после подтверждения.</div>');
   }
@@ -399,7 +413,7 @@
       journalLastDirection.set(key, direction);
       changed = true;
     }
-    if (journal.length > 200) journal = journal.slice(-200);
+    if (journal.length > JOURNAL_MAX_ROWS) journal = journal.slice(-JOURNAL_MAX_ROWS);
     if (changed) saveJournal();
   }
 
@@ -450,15 +464,24 @@
   function renderMarkets() {
     const el=$("marketList"); if(!el)return;
     const query=String($("marketSearch")?.value||"").trim().toLowerCase();
+    const duration=expiryDuration();
     const visibleSignals=signals.filter(s=>!query||(s.symbol+(s.otc?" otc":" forex")).toLowerCase().includes(query));
     el.innerHTML=visibleSignals.map(s=>{
       const active=s.symbol===selected.symbol && s.otc===selected.otc;
-      const direction=s.direction==="UP"?"up":s.direction==="DOWN"?"down":"wait";
-      const feedNote = !s.fresh ? (!s.otc && forexMarketClosed() && !s.count ? "FOREX · рынок закрыт" : (s.count ? "STALE · нет свежих тиков" : "NO LIVE DATA")) : s.type+" · "+s.count+" ticks";
-      return '<button class="market-row '+(active?"selected":"")+'" data-symbol="'+safe(s.symbol)+'" data-otc="'+s.otc+'"><span class="asset">'+safe(s.symbol)+(s.otc?" · OTC":"")+'<small>'+feedNote+' · '+(s.rsi==null?"RSI —":"RSI "+s.rsi.toFixed(1))+'</small></span><span class="price">'+(s.price==null?"—":priceFormat(s.price))+'</span><span class="signal '+direction+'">'+s.direction+' '+(s.fresh&&s.direction!=="WAIT"?s.voteStrength+"/100":"—")+'</span></button>';
+      const key=keyOf(s.symbol,s.otc);
+      const stats=accuracyStats(key,duration);
+      const qualified=s.fresh && (s.direction==="UP"||s.direction==="DOWN") &&
+        stats.samples>=MIN_ACCURACY_SAMPLES && stats.accuracy>=MIN_SIGNAL_ACCURACY;
+      const shownDirection=qualified?s.direction:"WAIT";
+      const direction=shownDirection==="UP"?"up":shownDirection==="DOWN"?"down":"wait";
+      const feedNote = !s.fresh ? (!s.otc && forexMarketClosed() && !s.count ? "FOREX · рынок закрыт" : (s.count ? "STALE · нет свежих тиков" : "NO LIVE DATA")) :
+        (s.direction==="WAIT" ? s.type+" · "+s.count+" ticks" :
+          (qualified ? "ПРОВЕРЕНО "+stats.accuracy.toFixed(1)+"% · "+stats.samples+" сделок" :
+            "ФИЛЬТР 85% · "+stats.samples+"/"+MIN_ACCURACY_SAMPLES+" · "+(stats.samples?stats.accuracy.toFixed(1)+"%":"нет статистики")));
+      return '<button class="market-row '+(active?"selected":"")+'" data-symbol="'+safe(s.symbol)+'" data-otc="'+s.otc+'"><span class="asset">'+safe(s.symbol)+(s.otc?" · OTC":"")+'<small>'+feedNote+' · '+(s.rsi==null?"RSI —":"RSI "+s.rsi.toFixed(1))+'</small></span><span class="price">'+(s.price==null?"—":priceFormat(s.price))+'</span><span class="signal '+direction+'">'+shownDirection+' '+(qualified?s.voteStrength+"/100":"—")+'</span></button>';
     }).join("") || '<div class="empty-state"><b>Ничего не найдено</b><p>Измени поисковый запрос или фильтр рынка.</p></div>';
-    const up=signals.filter(s=>s.direction==="UP"&&s.fresh).length;
-    const down=signals.filter(s=>s.direction==="DOWN"&&s.fresh).length;
+    const up=signals.filter(s=>s.direction==="UP"&&s.fresh&&signalPassesAccuracyGate(keyOf(s.symbol,s.otc),duration)).length;
+    const down=signals.filter(s=>s.direction==="DOWN"&&s.fresh&&signalPassesAccuracyGate(keyOf(s.symbol,s.otc),duration)).length;
     const wait=signals.length-up-down;
     if($("signalCountUp"))$("signalCountUp").textContent=String(up);
     if($("signalCountDown"))$("signalCountDown").textContent=String(down);
