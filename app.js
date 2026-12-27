@@ -358,10 +358,24 @@
     const v = $("terminalExpiry")?.value || "1m";
     return ({ "5s":5000,"10s":10000,"15s":15000,"30s":30000,"45s":45000,"1m":60000,"5m":300000 })[v] || 60000;
   }
+  // Cache settled forward-test statistics: market rendering can run many times
+  // per second across hundreds of assets, while journal changes only on settlement.
+  const journalStatsCache = new Map();
   function accuracyStats(key, duration = expiryDuration()) {
-    const rows = journal.filter(x => x.key === key && x.duration === duration && (x.result === "WIN" || x.result === "LOSS"));
-    const wins = rows.filter(x => x.result === "WIN").length;
-    return { samples: rows.length, wins, accuracy: rows.length ? wins / rows.length * 100 : 0 };
+    const cacheKey = key + ":" + duration;
+    const cached = journalStatsCache.get(cacheKey);
+    if (cached) return cached;
+    let samples = 0, wins = 0;
+    for (const item of journal) {
+      if (item.key !== key || item.duration !== duration) continue;
+      if (item.result === "WIN" || item.result === "LOSS") {
+        samples++;
+        if (item.result === "WIN") wins++;
+      }
+    }
+    const stats = { samples, wins, accuracy: samples ? wins / samples * 100 : 0 };
+    journalStatsCache.set(cacheKey, stats);
+    return stats;
   }
   function signalPassesAccuracyGate(key, duration = expiryDuration()) {
     const stats = accuracyStats(key, duration);
@@ -394,28 +408,33 @@
     const key = keyOf(tick.symbol, tick.otc);
     let changed = false;
     const durations = [5000,10000,15000,30000,45000,60000,300000];
+    const pendingByDuration = new Set();
+    const latestByDuration = new Map();
 
-    // Settle each completed horizon against the first live quote at/after expiry.
+    // One pass over the journal replaces repeated some()/reduce() scans for
+    // every expiry. This matters when the terminal tracks many symbols at once.
     for (const item of journal) {
-      if (item.key !== key || item.result !== "PENDING" || tick.time < item.entryTime + item.duration) continue;
-      item.exitPrice = tick.price;
-      item.exitTime = tick.time;
-      const delta = tick.price - item.entryPrice;
-      item.result = Math.abs(delta) < 1e-12 ? "TIE" : ((item.direction === "UP" && delta > 0) || (item.direction === "DOWN" && delta < 0) ? "WIN" : "LOSS");
-      changed = true;
+      if (item.key !== key) continue;
+      const previousLatest = latestByDuration.get(item.duration) || 0;
+      if (item.entryTime > previousLatest) latestByDuration.set(item.duration, item.entryTime);
+      if (item.result === "PENDING") {
+        if (tick.time >= item.entryTime + item.duration) {
+          item.exitPrice = tick.price;
+          item.exitTime = tick.time;
+          const delta = tick.price - item.entryPrice;
+          item.result = Math.abs(delta) < 1e-12 ? "TIE" : ((item.direction === "UP" && delta > 0) || (item.direction === "DOWN" && delta < 0) ? "WIN" : "LOSS");
+          changed = true;
+        } else {
+          pendingByDuration.add(item.duration);
+        }
+      }
     }
 
-    // Keep collecting while a direction remains confirmed. Each expiry has its
-    // own lane: it can start a fresh sample only after its previous one settles.
-    // This creates non-overlapping observations instead of counting the same
-    // entry repeatedly, and lets the 5s/10s lanes build evidence much faster.
+    // Start the next non-overlapping observation only after the previous lane settles.
     const direction = stableSignals.get(key)?.direction || "WAIT";
     if (direction === "UP" || direction === "DOWN") {
       for (const duration of durations) {
-        const pending = journal.some(item => item.key === key && item.duration === duration && item.result === "PENDING");
-        const latest = journal.reduce((time, item) =>
-          item.key === key && item.duration === duration ? Math.max(time, Number(item.entryTime) || 0) : time, 0);
-        if (!pending && tick.time > latest) {
+        if (!pendingByDuration.has(duration) && tick.time > (latestByDuration.get(duration) || 0)) {
           journal.push({
             key, symbol: tick.symbol, otc: tick.otc, direction,
             entryPrice: tick.price, entryTime: tick.time, duration,
@@ -427,7 +446,10 @@
     }
 
     if (journal.length > JOURNAL_MAX_ROWS) journal = journal.slice(-JOURNAL_MAX_ROWS);
-    if (changed) saveJournal();
+    if (changed) {
+      journalStatsCache.clear();
+      saveJournal();
+    }
   }
 
   // Coalesce bursts from the multi-asset WebSocket feed. Re-scanning and rebuilding
