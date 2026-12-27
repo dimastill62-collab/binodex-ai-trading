@@ -49,7 +49,8 @@
       <div class="terminal-favorites"><button type="button" id="favoriteToggle" class="favorite-toggle" aria-pressed="false">☆ В ИЗБРАННОЕ</button><div id="favoriteAssets" class="favorite-assets" aria-label="Избранные активы"></div></div>
       <div class="selected-reference-quote" id="selectedReferenceQuote" aria-live="polite"><div><small>ЦЕНА ВНЕШНЕГО РЫНКА</small><b id="selectedReferenceSymbol">EUR/USD</b></div><strong id="selectedReferencePrice">—</strong><span id="selectedReferenceTime">Нет свежих данных</span></div>
       <div class="terminal-result" id="terminalResult"><span class="terminal-result-label">СИГНАЛ</span><strong class="terminal-wait">ОЖИДАЕТ НАЖАТИЯ</strong><small>Нажми «Получить сигнал», чтобы выполнить анализ текущих котировок</small></div>
-      <div class="terminal-tabs" role="tablist" aria-label="Разделы терминала"><button type="button" class="terminal-tab active" data-tab="signal">Сигналы</button><button type="button" class="terminal-tab" data-tab="indicators">Анализ</button><button type="button" class="terminal-tab" data-tab="forecast">Стратегия</button><button type="button" class="terminal-tab" data-tab="calendar">Календарь</button><button type="button" class="terminal-tab" data-tab="journal">Статистика</button></div>
+      <div class="terminal-tabs" role="tablist" aria-label="Разделы терминала"><button type="button" class="terminal-tab active" data-tab="signal">Сигналы</button><button type="button" class="terminal-tab" data-tab="indicators">Анализ</button><button type="button" class="terminal-tab" data-tab="forecast">Стратегия</button><button type="button" class="terminal-tab" data-tab="calendar">Календарь</button><button type="button" class="terminal-tab" data-tab="journal">Статистика</button><button type="button" class="terminal-tab" data-tab="notifications">Оповещения</button></div>
+      <div class="terminal-tab-content" data-pane="notifications"><div class="notification-settings"><div><b>Уведомления о сигналах</b><p>Оповещения браузера работают, пока терминал открыт. Включай только нужные направления.</p></div><label class="notification-option"><span><b>BUY</b><small>Уведомлять о сигналах на рост</small></span><input id="notifyBuy" type="checkbox"></label><label class="notification-option"><span><b>SELL</b><small>Уведомлять о сигналах на снижение</small></span><input id="notifySell" type="checkbox"></label><button class="soft-btn notification-permission" id="notificationPermissionBtn" type="button">Разрешить уведомления браузера</button><small id="notificationStatus" class="notification-status" aria-live="polite">Уведомления выключены.</small><small class="notification-note">Telegram push-уведомления пока не подключены: для них нужно постоянное хранилище подписок пользователей. Сделки автоматически не открываются.</small></div></div>
       <div class="terminal-tab-content active" data-pane="signal"><div id="terminalSignalDetails" class="terminal-details">Нажми «Получить сигнал» после накопления котировок.</div><div class="signal-audit"><div class="audit-head"><b>Проверка сигналов</b><span>FORWARD TEST</span></div><div class="audit-stats" id="auditStats"><div><small>ПРОВЕРЕНО</small><b>0</b></div><div><small>ТОЧНОСТЬ</small><b>—</b></div><div><small>W / L</small><b>0 / 0</b></div></div><div class="audit-list" id="auditList">Первые результаты появятся после завершения экспирации.</div><small class="audit-note">Оценка по следующим реальным котировкам после экспирации. Не гарантия будущего результата.</small></div></div>
       <div class="terminal-tab-content" data-pane="indicators"><div class="terminal-metrics" id="terminalIndicators"><div>EMA 9/21 <b>—</b></div><div>RSI 14 <b>—</b></div><div>Импульс <b>—</b></div><div>ATR <b>—</b></div></div></div>
       <div class="terminal-tab-content" data-pane="forecast"><div class="terminal-details" id="terminalForecast">Прогноз будет доступен после накопления истории. Это техническая оценка, не гарантия результата.</div></div>
@@ -155,6 +156,69 @@
 
   <script src="telegram-miniapp.js?v=binarium1"></script>
   <script src="trade-terminal-ui.js?v=binarium1"></script>
+  <script>
+    (() => {
+      const KEY = "binarium_notification_settings_v1";
+      const buy = document.getElementById("notifyBuy");
+      const sell = document.getElementById("notifySell");
+      const permissionButton = document.getElementById("notificationPermissionBtn");
+      const status = document.getElementById("notificationStatus");
+      if (!buy || !sell || !permissionButton || !status) return;
+      let settings = { buy: false, sell: false };
+      try {
+        const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+        settings = { buy: saved.buy === true, sell: saved.sell === true };
+      } catch {}
+      buy.checked = settings.buy;
+      sell.checked = settings.sell;
+      function save() {
+        settings = { buy: buy.checked, sell: sell.checked };
+        try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {}
+        renderStatus();
+      }
+      function renderStatus() {
+        if (!("Notification" in window)) {
+          status.textContent = "Этот браузер не поддерживает системные уведомления.";
+          permissionButton.disabled = true;
+          return;
+        }
+        permissionButton.disabled = Notification.permission === "granted";
+        permissionButton.textContent = Notification.permission === "granted" ? "Уведомления браузера разрешены" : "Разрешить уведомления браузера";
+        status.textContent = Notification.permission === "denied"
+          ? "Доступ запрещён в настройках браузера."
+          : Notification.permission === "granted"
+            ? ((settings.buy || settings.sell) ? "Оповещения включены." : "Разрешение есть, но направления выключены.")
+            : "Сначала разреши уведомления браузера.";
+      }
+      buy.addEventListener("change", save);
+      sell.addEventListener("change", save);
+      permissionButton.addEventListener("click", async () => {
+        if (!("Notification" in window)) return renderStatus();
+        try { await Notification.requestPermission(); } catch {}
+        renderStatus();
+      });
+      window.addEventListener("binarium:signal", event => {
+        const data = event.detail || {};
+        const direction = data.direction;
+        if ((direction !== "UP" && direction !== "DOWN") ||
+            (direction === "UP" && !settings.buy) ||
+            (direction === "DOWN" && !settings.sell) ||
+            !("Notification" in window) || Notification.permission !== "granted") return;
+        const side = direction === "UP" ? "BUY" : "SELL";
+        const symbol = String(data.symbol || "Актив");
+        const price = Number(data.price);
+        const priceText = Number.isFinite(price) ? " · " + price : "";
+        try {
+          new Notification("Binarium AI · " + side, {
+            body: symbol + priceText + " · сигнал на " + new Date(Number(data.expiresAt || Date.now())).toLocaleTimeString(),
+            tag: "binarium-" + symbol + "-" + side,
+            renotify: false
+          });
+        } catch {}
+      });
+      renderStatus();
+    })();
+  </script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
