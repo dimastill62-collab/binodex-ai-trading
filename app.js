@@ -64,7 +64,7 @@
     const confirmed = stableSignals.get(k);
     if (confirmed && (confirmed.direction === "UP" || confirmed.direction === "DOWN") &&
         confirmed.confirmedAt && confirmed.lastEmittedAt !== confirmed.confirmedAt &&
-        signalPassesAccuracyGate(k, expiryDuration())) {
+        signalPassesAccuracyGate(k, expiryDuration(), confirmed.direction)) {
       confirmed.lastEmittedAt = confirmed.confirmedAt;
       const requestedAt = Date.now();
       window.dispatchEvent(new CustomEvent("binodex:signal", { detail: {
@@ -362,14 +362,15 @@
   // Cache settled forward-test statistics: market rendering can run many times
   // per second across hundreds of assets, while journal changes only on settlement.
   const journalStatsCache = new Map();
-  function accuracyStats(key, duration = expiryDuration()) {
-    const cacheKey = key + ":" + duration;
+  function accuracyStats(key, duration = expiryDuration(), direction = null) {
+    const lane = direction === "UP" || direction === "DOWN" ? direction : "ALL";
+    const cacheKey = key + ":" + duration + ":" + lane;
     const cached = journalStatsCache.get(cacheKey);
     if (cached) return cached;
-    // Use a rolling window: old market regimes must not keep a pair qualified
-    // after its recent performance has deteriorated.
+    // Each direction is qualified independently; wins in BUY cannot hide poor SELL results.
     const settled = journal.filter(item =>
       item.key === key && item.duration === duration &&
+      (lane === "ALL" || item.direction === lane) &&
       (item.result === "WIN" || item.result === "LOSS")
     ).slice(-MIN_ACCURACY_SAMPLES);
     const wins = settled.reduce((sum, item) => sum + (item.result === "WIN" ? 1 : 0), 0);
@@ -382,8 +383,9 @@
     journalStatsCache.set(cacheKey, stats);
     return stats;
   }
-  function signalPassesAccuracyGate(key, duration = expiryDuration()) {
-    const stats = accuracyStats(key, duration);
+  function signalPassesAccuracyGate(key, duration = expiryDuration(), direction = null) {
+    if (direction !== "UP" && direction !== "DOWN") return false;
+    const stats = accuracyStats(key, duration, direction);
     return stats.samples >= MIN_ACCURACY_SAMPLES && stats.accuracy >= MIN_SIGNAL_ACCURACY;
   }
 
@@ -521,7 +523,7 @@
             "ФИЛЬТР 85% · "+stats.samples+"/"+MIN_ACCURACY_SAMPLES+" · "+(stats.samples?stats.accuracy.toFixed(1)+"%":"нет статистики")));
       return '<button class="market-row '+(active?"selected":"")+'" data-symbol="'+safe(s.symbol)+'" data-otc="'+s.otc+'"><span class="asset">'+safe(s.symbol)+(s.otc?" · OTC":"")+'<small>'+feedNote+' · '+(s.rsi==null?"RSI —":"RSI "+s.rsi.toFixed(1))+'</small></span><span class="price">'+(s.price==null?"—":priceFormat(s.price))+'</span><span class="signal '+direction+'">'+shownDirection+' '+(qualified?s.voteStrength+"/100":"—")+'</span></button>';
     }).join("") || '<div class="empty-state"><b>Ничего не найдено</b><p>Измени поисковый запрос или фильтр рынка.</p></div>';
-    const up=signals.filter(s=>s.direction==="UP"&&s.fresh&&signalPassesAccuracyGate(keyOf(s.symbol,s.otc),duration)).length;
+    const up=signals.filter(s=>s.direction==="UP"&&s.fresh&&signalPassesAccuracyGate(keyOf(s.symbol,s.otc),duration,s.direction)).length;
     const down=signals.filter(s=>s.direction==="DOWN"&&s.fresh&&signalPassesAccuracyGate(keyOf(s.symbol,s.otc),duration)).length;
     const wait=signals.length-up-down;
     if($("signalCountUp"))$("signalCountUp").textContent=String(up);
@@ -752,8 +754,8 @@
     const list=currentFeed(), analysis=analyzeStable(currentKey(),list), last=list[list.length-1];
     const fresh=!!last && Date.now()-last.time<=Math.max(15000,intervalMs()*2);
     const requestedAt=Date.now();
-    const accuracy = accuracyStats(currentKey(), expiryDuration());
-    const qualified = signalPassesAccuracyGate(currentKey(), expiryDuration());
+    const accuracy = accuracyStats(currentKey(), expiryDuration(), analysis.direction);
+    const qualified = signalPassesAccuracyGate(currentKey(), expiryDuration(), analysis.direction);
     const gatedAnalysis = fresh && (analysis.direction === "UP" || analysis.direction === "DOWN") && !qualified
       ? {...analysis,direction:"WAIT",voteStrength:0,reason:"BUY/SELL пока скрыт: проверено "+accuracy.samples+"/30 последних сделок, точность "+accuracy.accuracy.toFixed(1)+"%. Нужны минимум 30 сделок и не менее 85% на последних 30 проверках."}
       : analysis;
@@ -787,8 +789,8 @@
     const last = list[list.length - 1];
     const fresh = !!last && Date.now() - last.time <= Math.max(15000, intervalMs() * 2);
     const expected = direction === "UP" ? "BUY" : "SELL";
-    const stats = accuracyStats(currentKey(), expiryDuration());
-    const qualified = signalPassesAccuracyGate(currentKey(), expiryDuration());
+    const stats = accuracyStats(currentKey(), expiryDuration(), direction);
+    const qualified = signalPassesAccuracyGate(currentKey(), expiryDuration(), direction);
     const matches = fresh && analysis.direction === direction && qualified;
     if (status) {
       status.textContent = !fresh
