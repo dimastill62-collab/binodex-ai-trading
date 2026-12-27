@@ -105,8 +105,8 @@
           const ready = !!signalButton && !signalButton.disabled;
           mainButton.setParams({ color: ready ? "#2389ff" : "#52647b", text_color: "#ffffff", is_active: ready });
         };
-        window.addEventListener("binarium:feedstatus", syncMainButton);
-        window.addEventListener("binarium:tick", syncMainButton);
+        window.addEventListener("pocketoption:feedstatus", syncMainButton);
+        window.addEventListener("pocketoption:tick", syncMainButton);
         syncMainButton();
         mainButton.onClick(() => {
           const signalButton = document.getElementById("getSignalBtn");
@@ -124,7 +124,7 @@
       root.dataset.telegramAuth = "verified";
       root.classList.remove("telegram-auth-pending");
       root.classList.add("telegram-auth-verified");
-      window.dispatchEvent(new CustomEvent("binarium:telegram-auth", { detail: { user } }));
+      window.dispatchEvent(new CustomEvent("pocketoption:telegram-auth", { detail: { user } }));
       setStatus("Доступ подтверждён. Добро пожаловать!", "success");
       if (gate) gate.setAttribute("aria-hidden", "true");
     })
