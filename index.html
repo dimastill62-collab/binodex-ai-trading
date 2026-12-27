@@ -67,6 +67,19 @@
       const host = document.getElementById("referenceQuotes");
       const state = document.getElementById("referenceFeedState");
       const fmt = (symbol, price) => price.toFixed(symbol.includes("/") ? (price < 10 ? 5 : 3) : 2);
+      const selectedSymbol = document.getElementById("selectedReferenceSymbol");
+      const selectedPrice = document.getElementById("selectedReferencePrice");
+      const selectedTime = document.getElementById("selectedReferenceTime");
+      function renderSelected() {
+        const symbol = document.getElementById("terminalAsset")?.value?.split("|")[0] || "EUR/USD";
+        const quote = rows.get(symbol);
+        if (selectedSymbol) selectedSymbol.textContent = symbol;
+        if (selectedPrice) selectedPrice.textContent = quote ? fmt(symbol, quote.price) : "—";
+        if (selectedTime) {
+          const age = quote ? Math.max(0, Date.now() - quote.time) : Infinity;
+          selectedTime.textContent = !quote ? "Нет данных для этого актива" : (age < 180000 ? "Обновлено " : "Устаревшая цена · ") + new Date(quote.time).toLocaleTimeString() + " · внешний рынок";
+        }
+      }
       function render() {
         if (!host) return;
         const values = [...rows.values()].sort((a,b) => a.symbol.localeCompare(b.symbol));
@@ -76,7 +89,9 @@
           return '<div class="reference-quote' + (fresh ? '' : ' stale') + '"><span>' + q.symbol + '</span><b>' + fmt(q.symbol,q.price) + '</b><small>' + (fresh ? 'ОБНОВЛЯЕТСЯ' : 'ЗАДЕРЖКА') + '</small></div>';
         }).join("") : '<span class="reference-quote-empty">Ожидание данных внешнего источника…</span>';
         if (state) state.textContent = values.length ? 'ПОЛУЧЕНО: ' + values.length : 'ОЖИДАНИЕ';
+        renderSelected();
       }
+      document.getElementById("terminalAsset")?.addEventListener("change", renderSelected);
       window.addEventListener("binarium:reference-tick", event => {
         const envelope = event.detail || {};
         const raw = Array.isArray(envelope.event) ? envelope.event[1] : envelope.event || envelope.data || {};
@@ -89,32 +104,6 @@
     })();
   </script>
 
-  <script>
-    (() => {
-      const symbolNode = document.getElementById("selectedReferenceSymbol");
-      const priceNode = document.getElementById("selectedReferencePrice");
-      const timeNode = document.getElementById("selectedReferenceTime");
-      const quotes = new Map();
-      const format = (symbol, price) => Number(price).toFixed(symbol.includes("/") ? (price < 10 ? 5 : 3) : 2);
-      function render() {
-        const symbol = document.getElementById("terminalAsset")?.value?.split("|")[0] || "EUR/USD";
-        const quote = quotes.get(symbol);
-        if (symbolNode) symbolNode.textContent = symbol;
-        if (priceNode) priceNode.textContent = quote ? format(symbol, quote.price) : "—";
-        if (timeNode) timeNode.textContent = !quote ? "Нет данных для этого актива" : (Date.now() - quote.time < 180000 ? "Обновлено " : "Устаревшая цена · ") + new Date(quote.time).toLocaleTimeString() + " · внешний рынок";
-      }
-      document.getElementById("terminalAsset")?.addEventListener("change", render);
-      window.addEventListener("binarium:reference-tick", event => {
-        const envelope = event.detail || {};
-        const raw = Array.isArray(envelope.event) ? envelope.event[1] : envelope.event || envelope.data || {};
-        if (!raw?.symbol || !Number.isFinite(Number(raw.price))) return;
-        const stamp = Number(raw.timestamp);
-        quotes.set(String(raw.symbol), {price:Number(raw.price),time:stamp < 1e12 ? stamp * 1000 : stamp});
-        render();
-      });
-      render();
-    })();
-  </script>
   <script src="telegram-miniapp.js?v=binarium1"></script>
   <script src="trade-terminal-ui.js?v=binarium1"></script>
   <script>
