@@ -42,7 +42,7 @@ const marketHistory = new Map();
 const MAX_HISTORY_PER_MARKET = 2500;
 // Keep the most recently requested market set across browser tab disconnects.
 // Start with a baseline market basket so the upstream feed is warm before any browser connects.
-const DEFAULT_SYMBOLS = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
+const DEFAULT_SYMBOLS = ["USD/JPY","USD/CAD","USD/CHF","USD/EUR","USD/GBP","USD/AUD","USD/NZD","EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","EUR/AUD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/CAD","GBP/AUD","GBP/NZD","JPY/CHF","JPY/CAD","JPY/AUD","JPY/NZD","CHF/CAD","CHF/AUD","CHF/NZD","CAD/AUD","CAD/NZD","AUD/NZD"];
 const DEFAULT_OTC_SYMBOLS = [...DEFAULT_SYMBOLS];
 let retainedSubscriptions = [
   ...DEFAULT_SYMBOLS.map(symbol => ({ symbol, interval: "5s", otc: false })),
@@ -468,7 +468,7 @@ wss.on("connection", (client, request) => {
     }
 
     if (message.type === "subscribe_many") {
-      const requested = Array.isArray(message.subscriptions) ? message.subscriptions.slice(0, 20) : [];
+      const requested = Array.isArray(message.subscriptions) ? message.subscriptions.slice(0, 100) : [];
       const list = requested.map(validSubscription).filter(Boolean);
       if (!list.length) {
         sendJson(client, { type: "error", code: "INVALID_SUBSCRIPTION", message: "No valid market subscriptions supplied." });
