@@ -452,6 +452,50 @@ app.post("/api/telegram/auth", (req, res) => {
   res.json({ ok: true, user });
 });
 
+const telegramNotificationTimes = new Map();
+app.post("/api/telegram/notify", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken) return res.status(503).json({ ok: false, code: "TELEGRAM_NOT_CONFIGURED", message: "Telegram bot is not configured." });
+  const user = validateTelegramInitData(req.body?.initData, botToken);
+  if (!user) return res.status(401).json({ ok: false, code: "INVALID_TELEGRAM_INIT_DATA", message: "Telegram session is invalid or expired." });
+
+  const symbol = String(req.body?.symbol || "").trim().toUpperCase();
+  const direction = req.body?.direction;
+  const price = Number(req.body?.price);
+  const expiresAt = Number(req.body?.expiresAt);
+  const otc = req.body?.otc === true;
+  if (!SYMBOL_PATTERN.test(symbol) || (direction !== "UP" && direction !== "DOWN") ||
+      !Number.isFinite(price) || price <= 0 ||
+      !Number.isFinite(expiresAt) || expiresAt < Date.now() - 60000 || expiresAt > Date.now() + 360000) {
+    return res.status(400).json({ ok: false, code: "INVALID_SIGNAL", message: "Signal payload is invalid or expired." });
+  }
+
+  const now = Date.now();
+  const previous = telegramNotificationTimes.get(user.id) || [];
+  const recent = previous.filter(time => now - time < 60000);
+  if (recent.length >= 6) return res.status(429).json({ ok: false, code: "RATE_LIMITED", message: "Слишком много уведомлений. Попробуй через минуту." });
+
+  try {
+    await telegramBot.sendSignalNotification(user.id, { symbol, otc, direction, price, expiresAt });
+    recent.push(now);
+    telegramNotificationTimes.set(user.id, recent);
+    if (telegramNotificationTimes.size > 2000) {
+      for (const [id, times] of telegramNotificationTimes) {
+        if (!times.some(time => now - time < 60000)) telegramNotificationTimes.delete(id);
+      }
+    }
+    return res.json({ ok: true, sent: true });
+  } catch (error) {
+    const message = String(error?.message || "");
+    if (/chat not found|bot can't initiate conversation|user is deactivated/i.test(message)) {
+      return res.status(409).json({ ok: false, code: "BOT_NOT_STARTED", message: "Сначала открой чат с ботом и нажми /start." });
+    }
+    console.warn("[TELEGRAM] signal notification failed:", message);
+    return res.status(502).json({ ok: false, code: "TELEGRAM_SEND_FAILED", message: "Telegram не принял уведомление. Попробуй позже." });
+  }
+});
+
 app.get("/api/markets", (_req, res) => {
   res.set("Access-Control-Allow-Origin", "*");
   res.set("Cache-Control", "no-store");
