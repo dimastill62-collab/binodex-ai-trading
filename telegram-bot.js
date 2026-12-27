@@ -25,7 +25,7 @@ async function telegram(method, payload = {}, timeoutMs = 35000) {
   return result.result;
 }
 
-const MAIN_KEYBOARD = { keyboard: [[{ text: "/terminal" }, { text: "/signal" }], [{ text: "/status" }, { text: "/markets" }], [{ text: "/help" }]], resize_keyboard: true, is_persistent: true };
+const MAIN_KEYBOARD = { keyboard: [[{ text: "🚀 Открыть терминал", web_app: { url: APP_URL } }], [{ text: "/terminal" }, { text: "/signal" }], [{ text: "/status" }, { text: "/markets" }], [{ text: "/help" }]], resize_keyboard: true, is_persistent: true };
 
 async function send(chatId, text, extra = {}) {
   return telegram("sendMessage", {
@@ -67,7 +67,7 @@ async function handleUpdate(update) {
       "<b>Binarium AI</b>\n\n" +
       "Привет! Я бот терминала Binarium AI. Здесь можно открыть Mini App, посмотреть состояние рыночных данных и список наблюдаемых активов.\n\n" +
       "Важно: бот показывает аналитику, не открывает сделки и не обещает гарантированную точность.",
-      { reply_markup: { inline_keyboard: [[{ text: "Открыть Binarium AI", web_app: { url: APP_URL } }]], ...MAIN_KEYBOARD } }
+      { reply_markup: MAIN_KEYBOARD }
     );
   }
   if (command === "/help") {
@@ -84,7 +84,7 @@ async function handleUpdate(update) {
   }
   if (command === "/terminal" || command === "/signal") {
     return send(chatId, "Открой терминал, чтобы выбрать актив и экспирацию и запросить анализ доступных рыночных данных.", {
-      reply_markup: { inline_keyboard: [[{ text: "Открыть терминал", web_app: { url: APP_URL } }]], ...MAIN_KEYBOARD }
+      reply_markup: MAIN_KEYBOARD
     });
   }
   if (command === "/status") {
