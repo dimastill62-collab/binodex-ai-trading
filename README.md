@@ -24,7 +24,9 @@ Read-only market analysis terminal and Telegram bot. The project displays techni
 `npm start`
 
 ## Telegram setup
-1. Create or open the bot with [@BotFather](https://t.me/BotFather).
+The configured Telegram bot username is [@BinoDexSignalsBot](https://t.me/BinoDexSignalsBot).
+
+1. Open [@BinoDexSignalsBot](https://t.me/BinoDexSignalsBot) and create or manage its token with [@BotFather](https://t.me/BotFather).
 2. In Render, set `TELEGRAM_BOT_TOKEN` on the BinoDex backend service. The bot uses long polling and starts automatically after deploy.
 3. Optionally set `TELEGRAM_MINI_APP_URL` to the public terminal URL. Default: `https://binodex-ai-market-terminal.onrender.com/`.
 4. In BotFather, configure the bot's Mini App / Menu Button and use the same terminal URL.
