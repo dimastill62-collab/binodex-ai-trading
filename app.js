@@ -488,8 +488,8 @@
       const shownDirection=qualified?s.direction:"WAIT";
       const direction=shownDirection==="UP"?"up":shownDirection==="DOWN"?"down":"wait";
       const feedNote = !s.fresh ? (!s.otc && forexMarketClosed() && !s.count ? "FOREX · рынок закрыт" : (s.count ? "STALE · нет свежих тиков" : "NO LIVE DATA")) :
-        (s.direction==="WAIT" ? s.type+" · "+s.count+" ticks" :
-          (qualified ? "ПРОВЕРЕНО "+stats.accuracy.toFixed(1)+"% · "+stats.samples+" сделок" :
+        (qualified ? "ПРОВЕРЕНО "+stats.accuracy.toFixed(1)+"% · "+stats.samples+" сделок" :
+          (s.direction==="WAIT" ? "СБОР СТАТИСТИКИ "+stats.samples+"/"+MIN_ACCURACY_SAMPLES+" · "+(stats.samples?stats.accuracy.toFixed(1)+"%":"нет результатов") :
             "ФИЛЬТР 85% · "+stats.samples+"/"+MIN_ACCURACY_SAMPLES+" · "+(stats.samples?stats.accuracy.toFixed(1)+"%":"нет статистики")));
       return '<button class="market-row '+(active?"selected":"")+'" data-symbol="'+safe(s.symbol)+'" data-otc="'+s.otc+'"><span class="asset">'+safe(s.symbol)+(s.otc?" · OTC":"")+'<small>'+feedNote+' · '+(s.rsi==null?"RSI —":"RSI "+s.rsi.toFixed(1))+'</small></span><span class="price">'+(s.price==null?"—":priceFormat(s.price))+'</span><span class="signal '+direction+'">'+shownDirection+' '+(qualified?s.voteStrength+"/100":"—")+'</span></button>';
     }).join("") || '<div class="empty-state"><b>Ничего не найдено</b><p>Измени поисковый запрос или фильтр рынка.</p></div>';
