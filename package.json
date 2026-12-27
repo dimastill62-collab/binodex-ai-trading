@@ -1,8 +1,8 @@
 {
-  "name": "binodex-ai-trading",
+  "name": "binarium-ai-terminal",
   "version": "1.0.0",
   "private": true,
-  "description": "BinoDex live market signals and read-only WebSocket gateway",
+  "description": "Binarium AI read-only market analysis terminal and Telegram Mini App",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
