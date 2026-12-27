@@ -475,12 +475,13 @@ app.get("/api/markets", (_req, res) => {
       lastTickAt,
       lastTickAgeMs,
       fresh,
-      quoteState: fresh ? "LIVE" : "STALE"
+      quoteState: fresh ? "FRESH_REFERENCE" : "STALE",
+      quoteSource: last?.source || "Binarium direct WebSocket"
     };
   }).sort((a, b) => a.symbol.localeCompare(b.symbol));
   const freshMarkets = markets.filter(market => market.fresh).length;
   res.json({
-    source: "Binarium direct WebSocket",
+    source: "Mixed sources; external reference prices are not Binarium quotes",
     observedOnly: true,
     freshnessThresholdMs,
     count: markets.length,
