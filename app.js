@@ -1,13 +1,11 @@
 "use strict";
 (() => {
   const $ = (id) => document.getElementById(id);
+  // Candidate catalogue: 28 standard currency crosses. A market is usable only after live ticks arrive.
+  const FOREX_PAIRS = ["USD/JPY","USD/CAD","USD/CHF","USD/EUR","USD/GBP","USD/AUD","USD/NZD","EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","EUR/AUD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/CAD","GBP/AUD","GBP/NZD","JPY/CHF","JPY/CAD","JPY/AUD","JPY/NZD","CHF/CAD","CHF/AUD","CHF/NZD","CAD/AUD","CAD/NZD","AUD/NZD"];
   const symbols = [
-    {symbol:"USD/JPY",type:"FOREX",otc:false},{symbol:"USD/CAD",type:"FOREX",otc:false},
-    {symbol:"EUR/USD",type:"FOREX",otc:false},{symbol:"GBP/USD",type:"FOREX",otc:false},
-    {symbol:"EUR/JPY",type:"FOREX",otc:false},{symbol:"AUD/USD",type:"FOREX",otc:false},
-    {symbol:"GBP/JPY",type:"FOREX",otc:false},{symbol:"EUR/GBP",type:"FOREX",otc:false},
-    {symbol:"USD/CHF",type:"FOREX",otc:false},{symbol:"NZD/USD",type:"FOREX",otc:false},
-    {symbol:"USD/JPY",type:"OTC",otc:true},{symbol:"USD/CAD",type:"OTC",otc:true},{symbol:"EUR/USD",type:"OTC",otc:true},{symbol:"GBP/USD",type:"OTC",otc:true},{symbol:"EUR/JPY",type:"OTC",otc:true},{symbol:"AUD/USD",type:"OTC",otc:true},{symbol:"GBP/JPY",type:"OTC",otc:true},{symbol:"EUR/GBP",type:"OTC",otc:true},{symbol:"USD/CHF",type:"OTC",otc:true},{symbol:"NZD/USD",type:"OTC",otc:true},
+    ...FOREX_PAIRS.map(symbol => ({symbol,type:"FOREX",otc:false})),
+    ...FOREX_PAIRS.map(symbol => ({symbol,type:"OTC",otc:true}))
   ];
   const feeds = new Map();
   let selected = {symbol:"USD/JPY",otc:true};
