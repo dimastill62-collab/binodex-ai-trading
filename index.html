@@ -4,15 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#071426">
-  <meta name="description" content="BinoDex Signals — фиксированные сигналы BUY и SELL на основе живых рыночных котировок.">
+  <meta name="description" content="Binarium AI — компактный терминал анализа рынка и сигналов.">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261227-tradeterminal2">
-  <title>BinoDex Signals</title>
+  <link rel="stylesheet" href="styles.css?v=binarium-terminal1">
+  <title>Binarium AI</title>
 </head>
 <body class="signals-page">
   <section class="telegram-auth-gate" id="telegramAuthGate" aria-live="polite">
@@ -22,7 +22,7 @@
     <div class="auth-card">
       <div class="auth-emblem"><span> B </span><i>❄</i></div>
       <div class="auth-kicker">WINTER EDITION · SECURE ACCESS</div>
-      <h1>BINO<span>DEX</span></h1>
+      <h1>Binarium</h1>
       <p class="auth-lead">Торговый терминал начинается с безопасного входа.</p>
       <div class="auth-divider"><span></span>TELEGRAM IDENTITY<span></span></div>
       <div class="auth-status" id="telegramAuthStatus"><span class="auth-status-dot"></span><span id="telegramAuthStatusText">Проверяем подключение Telegram…</span></div>
@@ -30,86 +30,41 @@
       <button class="auth-retry-btn" id="telegramAuthRetry" type="button" hidden>Повторить проверку</button>
       <div class="auth-security"><span>✦</span> Защищённая проверка сессии · Без пароля</div>
     </div>
-    <div class="auth-bottom-note">BINO<span>DEX</span> · MARKET INTELLIGENCE</div>
+    <div class="auth-bottom-note">Binarium · MARKET INTELLIGENCE</div>
   </section>
   <main class="signals-shell">
     <header class="signals-header">
-      <a class="signals-brand" href="./"><span class="signals-mark">B</span><span><b>BINO<span>DEX</span></b><small>MARKET SIGNALS</small></span></a>
+      <a class="signals-brand" href="./"><span class="signals-mark">B</span><span><b>Binarium</b><small>MARKET SIGNALS</small></span></a>
       <div class="signals-header-right"><span class="connection"><i></i><span id="connectionText">WS DATA · READ ONLY</span></span><span class="readonly-label">READ ONLY · NO BROKER ORDERS</span><span class="tg-user-chip" id="telegramUserChip" hidden>TELEGRAM</span></div>
     </header>
 
-    <section class="signals-intro">
-      <div><div class="eyebrow">LIVE MARKET INTELLIGENCE</div><h1>Рыночные сигналы</h1><p>Анализ котировок BinoDex в реальном времени. Терминал показывает технические сигналы и статистику; торговые ордера не отправляются.</p><div class="telegram-launch-note" id="telegramLaunchNote" hidden>Работает внутри Telegram · безопасная авторизация · адаптировано для телефона</div></div>
-      <div class="signals-orbit"><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit-core">BD</div><b class="orbit-tag">SIGNAL ENGINE</b></div>
-    </section>
-
-
-    <section class="best-asset-panel panel" id="bestAssetPanel" aria-live="polite">
-      <div class="best-asset-heading"><div><div class="eyebrow">AI MARKET PICK · LIVE SCAN</div><h2>Лучший актив сейчас</h2><p>Сравнение активов по live-котировкам и проверенной статистике. Результаты тестов хранятся в этом браузере.</p></div><span class="best-asset-status" id="bestAssetStatus">СКАНИРОВАНИЕ</span></div>
-      <div class="best-asset-body"><div class="best-asset-main"><small id="bestAssetCaption">РЕКОМЕНДАЦИЯ ТЕРМИНАЛА</small><strong id="bestAssetName">Ищем подходящий актив…</strong><span id="bestAssetDirection" class="best-asset-wait">ОЖИДАНИЕ ДАННЫХ</span><p id="bestAssetReason">Нужны свежие котировки и подтверждённая статистика.</p></div>
-        <div class="best-asset-metrics"><div><small>ТОЧНОСТЬ · 30 ТЕСТОВ</small><b id="bestAssetAccuracy">—</b></div><div><small>СИЛА АНАЛИЗА</small><b id="bestAssetStrength">—</b></div><div><small>ЭКСПИРАЦИЯ</small><b id="bestAssetExpiry">1 мин</b></div></div></div>
-      <button type="button" class="best-asset-button" id="bestAssetSelect" disabled>Выбрать актив в терминале</button>
-      <small class="best-asset-disclaimer">Историческая точность не гарантирует будущий результат. Без подтверждения сигнал не публикуется.</small>
-    </section>
     <section class="terminal-panel panel" id="terminalPanel">
-      <div class="panel-head"><div><div class="eyebrow">BINODEX · SIGNAL TERMINAL</div><h2>Торговая сигнальная панель</h2></div><span class="tag" id="panelLiveState">ОЖИДАНИЕ ДАННЫХ</span></div>
+      <div class="panel-head"><div><div class="eyebrow">BINARIUM AI · SIGNAL TERMINAL</div><h2>Торговая сигнальная панель</h2></div><span class="tag" id="panelLiveState">ОЖИДАНИЕ ДАННЫХ</span></div>
       <div class="terminal-controls">
         <label>АКТИВ<select id="terminalAsset"><option value="USD/JPY|true">USD/JPY · OTC</option><option value="USD/CAD|true">USD/CAD · OTC</option><option value="EUR/USD|true">EUR/USD · OTC</option><option value="GBP/USD|true">GBP/USD · OTC</option><option value="EUR/JPY|true">EUR/JPY · OTC</option><option value="AUD/USD|true">AUD/USD · OTC</option><option value="GBP/JPY|true">GBP/JPY · OTC</option><option value="EUR/GBP|true">EUR/GBP · OTC</option><option value="USD/CHF|true">USD/CHF · OTC</option><option value="NZD/USD|true">NZD/USD · OTC</option><option value="USD/JPY|false">USD/JPY · Forex</option><option value="USD/CAD|false">USD/CAD · Forex</option><option value="EUR/USD|false">EUR/USD · Forex</option><option value="GBP/USD|false">GBP/USD · Forex</option><option value="EUR/JPY|false">EUR/JPY · Forex</option><option value="AUD/USD|false">AUD/USD · Forex</option><option value="GBP/JPY|false">GBP/JPY · Forex</option><option value="EUR/GBP|false">EUR/GBP · Forex</option><option value="USD/CHF|false">USD/CHF · Forex</option><option value="NZD/USD|false">NZD/USD · Forex</option></select></label>
         <label>ЭКСПИРАЦИЯ<select id="terminalExpiry"><option value="5s">5 секунд</option><option value="10s">10 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="45s">45 секунд</option><option value="1m" selected>1 минута</option><option value="5m">5 минут</option></select></label>
         <button class="primary-btn" id="getSignalBtn" type="button">Получить сигнал</button>
       </div>
       <div class="terminal-result" id="terminalResult"><span class="terminal-result-label">СИГНАЛ</span><strong class="terminal-wait">ОЖИДАЕТ НАЖАТИЯ</strong><small>Нажми «Получить сигнал», чтобы выполнить анализ текущих котировок</small></div>
-      <div class="terminal-tabs" role="tablist" aria-label="Инструменты анализа">
-        <button type="button" class="terminal-tab active" data-tab="chart">График</button><button type="button" class="terminal-tab" data-tab="signal">Сигнал</button><button type="button" class="terminal-tab" data-tab="indicators">Индикаторы</button><button type="button" class="terminal-tab" data-tab="forecast">Прогноз</button><button type="button" class="terminal-tab" data-tab="calendar">Календарь</button><button type="button" class="terminal-tab" data-tab="journal">Статистика</button>
-      </div>
-      <div class="terminal-tab-content active" data-pane="chart"><div class="terminal-chart-meta"><b id="terminalChartTitle">USD/JPY · OTC</b><span id="terminalChartPrice">Цена: —</span></div><div class="tv-chart-toolbar"><label>ИНСТРУМЕНТ<select id="chartAssetSelect"></select></label><label>ТАЙМФРЕЙМ<select id="chartTimeframeSelect"><option value="5s">5 сек</option><option value="10s">10 сек</option><option value="15s">15 сек</option><option value="30s">30 сек</option><option value="45s">45 сек</option><option value="1m" selected>1 мин</option><option value="5m">5 мин</option><option value="15m">15 мин</option><option value="30m">30 мин</option></select></label><span class="tv-chart-status" id="chartSourceTag">WAITING FOR WS</span></div><div class="trade-terminal-layout"><div class="trade-chart-main"><div id="candleChart" role="img" aria-label="Свечной график котировок BinoDex"></div><div class="tv-chart-footer"><span>Свечи построены по реальным тикам WebSocket</span><span id="chartTimeframe">1m · 0 свечей</span></div></div></div></div>
-      <div class="terminal-tab-content" data-pane="signal"><div id="terminalSignalDetails" class="terminal-details">Нажми «Получить сигнал» после накопления котировок.</div><div class="signal-audit"><div class="audit-head"><b>Проверка сигналов</b><span>FORWARD TEST</span></div><div class="audit-stats" id="auditStats"><div><small>ПРОВЕРЕНО</small><b>0</b></div><div><small>ТОЧНОСТЬ</small><b>—</b></div><div><small>W / L</small><b>0 / 0</b></div></div><div class="audit-list" id="auditList">Первые результаты появятся после завершения экспирации.</div><small class="audit-note">Оценка по следующим реальным котировкам после экспирации. Не гарантия будущего результата.</small></div></div>
+      <div class="terminal-tabs" role="tablist" aria-label="Разделы терминала"><button type="button" class="terminal-tab active" data-tab="signal">Сигналы</button><button type="button" class="terminal-tab" data-tab="indicators">Анализ</button><button type="button" class="terminal-tab" data-tab="forecast">Стратегия</button><button type="button" class="terminal-tab" data-tab="calendar">Календарь</button><button type="button" class="terminal-tab" data-tab="journal">Статистика</button></div>
+      <div class="terminal-tab-content active" data-pane="signal"><div id="terminalSignalDetails" class="terminal-details">Нажми «Получить сигнал» после накопления котировок.</div><div class="signal-audit"><div class="audit-head"><b>Проверка сигналов</b><span>FORWARD TEST</span></div><div class="audit-stats" id="auditStats"><div><small>ПРОВЕРЕНО</small><b>0</b></div><div><small>ТОЧНОСТЬ</small><b>—</b></div><div><small>W / L</small><b>0 / 0</b></div></div><div class="audit-list" id="auditList">Первые результаты появятся после завершения экспирации.</div><small class="audit-note">Оценка по следующим реальным котировкам после экспирации. Не гарантия будущего результата.</small></div></div>
       <div class="terminal-tab-content" data-pane="indicators"><div class="terminal-metrics" id="terminalIndicators"><div>EMA 9/21 <b>—</b></div><div>RSI 14 <b>—</b></div><div>Импульс <b>—</b></div><div>ATR <b>—</b></div></div></div>
       <div class="terminal-tab-content" data-pane="forecast"><div class="terminal-details" id="terminalForecast">Прогноз будет доступен после накопления истории. Это техническая оценка, не гарантия результата.</div></div>
       <div class="terminal-tab-content" data-pane="calendar"><div class="terminal-details" id="terminalCalendar">Загрузка экономического календаря…</div></div>
       <div class="terminal-tab-content" data-pane="journal"><div class="terminal-details" id="journalContent">Сбор статистики начнётся после подтверждения сигналов.</div></div>
       <p class="terminal-footnote">Сигнал фиксируется по нажатию кнопки и не меняется при каждом новом тике. После окончания выбранной экспирации результат помечается как истёкший. Если котировок недостаточно, система не выдаёт случайный BUY или SELL.</p>
     </section>
-    <section class="signal-summary" aria-label="Сводка сигналов">
-      <article><span>UP · ВВЕРХ</span><strong id="signalCountUp">0</strong><small>Свежие сигналы</small></article>
-      <article><span>DOWN · ВНИЗ</span><strong id="signalCountDown">0</strong><small>Свежие сигналы</small></article>
-      <article><span>WAIT · ОЖИДАНИЕ</span><strong id="signalCountWait">0</strong><small>Нет подтверждённого входа</small></article>
-    </section>
-
-
-    \n    <section class="panel feed-panel signals-feed" id="marketFeedPanel">
-      <div class="panel-head"><div><div class="eyebrow">01 / LIVE DATA</div><h2>Рыночный поток</h2></div><span class="tag" id="feedState">DISCONNECTED</span></div>
-      <p class="section-intro">Котировки поступают через серверный WebSocket-шлюз. Подключение запускается автоматически; при обрыве включается повторное соединение.</p>
-      <div class="feed-controls">
-        <label>АКТИВ<select id="feedSymbol"><option>USD/JPY</option><option>USD/CAD</option><option>EUR/USD</option><option>GBP/USD</option><option>EUR/JPY</option><option>AUD/USD</option><option>GBP/JPY</option><option>EUR/GBP</option><option>USD/CHF</option><option>NZD/USD</option></select></label>
-        <label>ИНТЕРВАЛ<select id="feedInterval"><option selected>5s</option><option>10s</option><option>15s</option><option>30s</option><option>45s</option><option>1m</option><option>5m</option><option>15m</option><option>30m</option></select></label>
-        <label class="feed-otc"><input id="feedOtc" type="checkbox" checked> OTC</label>
-        <label class="feed-otc"><input id="feedAll" type="checkbox" checked> Все валютные пары (Forex + OTC)</label>
-        <button class="primary-btn" id="feedConnect" type="button">Подключить поток</button>
-        <button class="soft-btn" id="feedDisconnect" type="button" disabled>Отключить</button>
-      </div>
-      <div class="feed-meta"><span id="feedMessage">Запуск подключения…</span><span>Получено тиков: <b id="feedEventCount">0</b></span></div>
-      <details class="feed-diagnostics"><summary>Диагностика соединения</summary><pre class="feed-log" id="feedLog">Ожидание данных.</pre></details>
-    </section>
-
-    <section class="panel scanner signals-scanner" id="scanner">
-      <div class="panel-head signals-scanner-head"><div><div class="eyebrow">02 / SIGNAL SCANNER</div><h2>Список сигналов</h2><p class="section-intro">UP — движение вверх · DOWN — движение вниз · WAIT — недостаточно подтверждений или нет свежих котировок.</p></div><div class="scanner-actions"><label class="market-search">ПОИСК<input id="marketSearch" type="search" placeholder="Например EUR/USD" autocomplete="off"></label><label class="market-filter">РЫНОК<select id="market"><option value="all">Все рынки</option><option value="otc">OTC</option><option value="forex">Forex</option></select></label><button class="soft-btn" id="scanBtn" type="button">↻ Обновить</button></div></div>
-      <div class="signal-legend"><span><i class="legend-up"></i> UP</span><span><i class="legend-down"></i> DOWN</span><span><i class="legend-wait"></i> WAIT</span><span class="signal-rule">Нужно 55 тиков · 26 индикаторов · СИЛА — согласованность, не вероятность выигрыша</span></div>
-      <div class="market-list" id="marketList" aria-live="polite"><div class="empty-state"><b>Подключаем рыночные данные…</b><p>Сигналы появятся после получения и проверки котировок.</p></div></div>
-      <p class="signal-disclaimer">Сигналы формируются по техническим индикаторам и не гарантируют точность или прибыль. При устаревших котировках направление автоматически переключается на WAIT. Терминал работает в режиме анализа: брокерские ордера не отправляются.</p>
-    </section>
-    <footer class="signals-footer"><span>BINO<span>DEX</span> SIGNALS</span><span>MARKET DATA · SIGNALS ONLY · READ ONLY</span></footer>
+    \n    <footer class="signals-footer"><span>Binarium SIGNALS</span><span>MARKET DATA · SIGNALS ONLY · READ ONLY</span></footer>
   </main>
-  <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js" onerror="this.onerror=null;const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js';s.onload=()=>window.dispatchEvent(new Event('binodex:chartlibready'));document.head.appendChild(s)"></script>
   <script src="signal-journal-core.js?v=20261227-signaljournal3"></script>
-  <script src="app.js?v=20261227-signaljournal3"></script>
-  <script src="market-feed.js?v=20261227-tradeterminal2"></script>
-  <script src="telegram-miniapp.js?v=20261227-miniapp4"></script>
-  <script src="trade-terminal-ui.js?v=20261227-tradeterminal2"></script>
+  <script src="app.js?v=binarium1"></script>
+  <script src="market-feed.js?v=binarium1"></script>
+  <script src="telegram-miniapp.js?v=binarium1"></script>
+  <script src="trade-terminal-ui.js?v=binarium1"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js?v=20261227-tradeterminal2").catch(error => console.warn("[PWA] Service worker registration failed:", error));
+        navigator.serviceWorker.register("./sw.js?v=binarium1").catch(error => console.warn("[PWA] Service worker registration failed:", error));
       });
     }
   </script>
