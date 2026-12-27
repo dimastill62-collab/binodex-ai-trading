@@ -129,7 +129,7 @@ if (TOKEN) {
 
 async function sendSignalNotification(chatId, data) {
   const direction = String(data.direction || "").toUpperCase();
-  const side = direction === "CALL" || direction === "UP" ? "CALL" : direction === "PUT" || direction === "DOWN" ? "PUT" : null;
+  const side = direction === "CALL" || direction === "PUT" ? direction : null;
   if (!side) return null;
   const symbol = escapeHtml(data.symbol + (data.otc ? " · OTC" : ""));
   const price = Number(data.price);
