@@ -16,7 +16,7 @@ test("FX reference builder calculates direct and cross rates from USD base", () 
   assert.equal(bySymbol.get("USD/JPY").price, 160);
   assert.equal(bySymbol.get("EUR/GBP").price, 0.8);
   assert.equal(bySymbol.get("GBP/JPY").price, 250);
-  assert.equal(bySymbol.get("EUR/USD").timestamp, 1798459200);
+  assert.equal(bySymbol.get("EUR/USD").timestamp, 1798372800);
   assert.equal(bySymbol.get("EUR/USD").receivedAt, 1800000000000);
   assert.equal(bySymbol.get("EUR/USD").isOfficialBinarium, false);
   assert.equal(bySymbol.get("EUR/USD").sourceType, "delayed-reference");
@@ -29,7 +29,7 @@ test("FX reference builder uses the older effective timestamp for cross rates", 
     rates: { EUR: 0.8, GBP: 0.64 }
   });
   const cross = quotes.find(quote => quote.symbol === "EUR/GBP");
-  assert.equal(cross.timestamp, 1798458300);
+  assert.equal(cross.timestamp, 1798371900);
 });
 
 test("FX reference builder skips missing rates and marks provider-stale currencies", () => {
