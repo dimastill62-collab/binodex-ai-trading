@@ -252,6 +252,7 @@
   const SIGNAL_INITIAL_CONFIRMATIONS = 4;
   const SIGNAL_SWITCH_CONFIRMATIONS = 5;
   const SIGNAL_NEUTRAL_EXPIRY = 12;
+  const SIGNAL_REARM_COOLDOWN_MS = 30000;
   function analyzeStable(key, list) {
     const raw = analyze(list);
     const last = list && list[list.length - 1];
@@ -286,15 +287,17 @@
         state.neutralStreak = 0;
         state.strength = raw.voteStrength;
         state.reason = raw.reason;
-      } else if (state.direction === "WAIT" && raw.direction === state.lastConfirmedDirection) {
-        // Do not re-issue the same direction after a neutral pause.
+      } else if (state.direction === "WAIT" && raw.direction === state.lastConfirmedDirection &&
+          (state.neutralStreak < SIGNAL_NEUTRAL_EXPIRY ||
+           last.time - state.lastChangeAt < SIGNAL_REARM_COOLDOWN_MS)) {
+        // Require a sustained neutral phase and cooldown before re-arming the same side.
         state.candidate = "WAIT";
         state.streak = 0;
-        state.neutralStreak = 0;
-        state.reason = "Ожидание подтверждения нового направления";
+        state.reason = "Повторный сигнал ждёт нейтральную паузу и cooldown";
       } else {
+        const isFirstSignal = state.lastConfirmedDirection === "WAIT" ||
+          raw.direction === state.lastConfirmedDirection;
         state.neutralStreak = 0;
-        const isFirstSignal = state.lastConfirmedDirection === "WAIT";
         const holdElapsed = !state.lastChangeAt || (last.time - state.lastChangeAt >= SIGNAL_MIN_HOLD_MS);
         if (!isFirstSignal && !holdElapsed) {
           state.candidate = raw.direction;
