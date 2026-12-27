@@ -13,10 +13,9 @@
   let reconnectScheduled = false;
   let userDisconnected = false;
   let gatewayReadyPromise = null;
-  const gatewayOrigins = [...new Set([
-    window.location.origin,
-    "https://binodex-ai-trading-server.onrender.com"
-  ])];
+  // The Node gateway serves this Mini App and the market API from the same
+  // Render service. Keep one canonical origin; the old server hostname is retired.
+  const gatewayOrigins = [window.location.origin];
   let activeGatewayOrigin = gatewayOrigins[0];
   const gatewayUrlFor = origin => {
     const url = new URL("/ws/market", origin);
