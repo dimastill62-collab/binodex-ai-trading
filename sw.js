@@ -1,7 +1,7 @@
-const CACHE="binarium-telegram-miniapp-signaljournal3";
+const CACHE="binarium-telegram-miniapp-signaljournal4";
 const VERSION="?v=binarium1";
 const CORE=[
-  "./","./index.html","./styles.css"+VERSION,"./signal-journal-core.js"+VERSION,"./app.js"+VERSION,
+  "./","./index.html","./styles.css?v=binarium-video-terminal4,"./signal-journal-core.js"+VERSION,"./app.js"+VERSION,
   "./market-feed.js"+VERSION,"./telegram-miniapp.js"+VERSION,"./trade-terminal-ui.js"+VERSION,"./manifest.webmanifest","./icon.svg"
 ];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
