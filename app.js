@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const $ = (id) => document.getElementById(id);
-  // Candidate catalogue: symbols are displayed immediately, but become usable only after direct BinoDex ticks are observed.
+  // Candidate catalogue: symbols are displayed immediately, but become usable only after direct Binarium ticks are observed.
   const FOREX_PAIRS = ["EUR/USD","GBP/USD","AUD/USD","NZD/USD","USD/JPY","USD/CHF","USD/CAD","EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","EUR/AUD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/CAD","GBP/AUD","GBP/NZD","AUD/JPY","AUD/CHF","AUD/CAD","AUD/NZD","CAD/JPY","CAD/CHF","NZD/JPY","NZD/CHF","NZD/CAD","CHF/JPY","USD/SGD","USD/THB","USD/TRY","USD/ZAR","USD/MXN"];
   const symbols = [{"symbol":"EUR/USD","otc":false,"type":"FOREX"},{"symbol":"GBP/USD","otc":false,"type":"FOREX"},{"symbol":"AUD/USD","otc":false,"type":"FOREX"},{"symbol":"NZD/USD","otc":false,"type":"FOREX"},{"symbol":"USD/JPY","otc":false,"type":"FOREX"},{"symbol":"USD/CHF","otc":false,"type":"FOREX"},{"symbol":"USD/CAD","otc":false,"type":"FOREX"},{"symbol":"EUR/GBP","otc":false,"type":"FOREX"},{"symbol":"EUR/JPY","otc":false,"type":"FOREX"},{"symbol":"EUR/CHF","otc":false,"type":"FOREX"},{"symbol":"EUR/CAD","otc":false,"type":"FOREX"},{"symbol":"EUR/AUD","otc":false,"type":"FOREX"},{"symbol":"EUR/NZD","otc":false,"type":"FOREX"},{"symbol":"GBP/JPY","otc":false,"type":"FOREX"},{"symbol":"GBP/CHF","otc":false,"type":"FOREX"},{"symbol":"GBP/CAD","otc":false,"type":"FOREX"},{"symbol":"GBP/AUD","otc":false,"type":"FOREX"},{"symbol":"GBP/NZD","otc":false,"type":"FOREX"},{"symbol":"AUD/JPY","otc":false,"type":"FOREX"},{"symbol":"AUD/CHF","otc":false,"type":"FOREX"},{"symbol":"AUD/CAD","otc":false,"type":"FOREX"},{"symbol":"AUD/NZD","otc":false,"type":"FOREX"},{"symbol":"CAD/JPY","otc":false,"type":"FOREX"},{"symbol":"CAD/CHF","otc":false,"type":"FOREX"},{"symbol":"NZD/JPY","otc":false,"type":"FOREX"},{"symbol":"NZD/CHF","otc":false,"type":"FOREX"},{"symbol":"NZD/CAD","otc":false,"type":"FOREX"},{"symbol":"CHF/JPY","otc":false,"type":"FOREX"},{"symbol":"USD/SGD","otc":false,"type":"FOREX"},{"symbol":"USD/THB","otc":false,"type":"FOREX"},{"symbol":"USD/TRY","otc":false,"type":"FOREX"},{"symbol":"USD/ZAR","otc":false,"type":"FOREX"},{"symbol":"USD/MXN","otc":false,"type":"FOREX"},{"symbol":"EUR/USD","otc":true,"type":"FOREX OTC"},{"symbol":"GBP/USD","otc":true,"type":"FOREX OTC"},{"symbol":"AUD/USD","otc":true,"type":"FOREX OTC"},{"symbol":"NZD/USD","otc":true,"type":"FOREX OTC"},{"symbol":"USD/JPY","otc":true,"type":"FOREX OTC"},{"symbol":"USD/CHF","otc":true,"type":"FOREX OTC"},{"symbol":"USD/CAD","otc":true,"type":"FOREX OTC"},{"symbol":"EUR/GBP","otc":true,"type":"FOREX OTC"},{"symbol":"EUR/JPY","otc":true,"type":"FOREX OTC"},{"symbol":"EUR/CHF","otc":true,"type":"FOREX OTC"},{"symbol":"EUR/CAD","otc":true,"type":"FOREX OTC"},{"symbol":"EUR/AUD","otc":true,"type":"FOREX OTC"},{"symbol":"EUR/NZD","otc":true,"type":"FOREX OTC"},{"symbol":"GBP/JPY","otc":true,"type":"FOREX OTC"},{"symbol":"GBP/CHF","otc":true,"type":"FOREX OTC"},{"symbol":"GBP/CAD","otc":true,"type":"FOREX OTC"},{"symbol":"GBP/AUD","otc":true,"type":"FOREX OTC"},{"symbol":"GBP/NZD","otc":true,"type":"FOREX OTC"},{"symbol":"AUD/JPY","otc":true,"type":"FOREX OTC"},{"symbol":"AUD/CHF","otc":true,"type":"FOREX OTC"},{"symbol":"AUD/CAD","otc":true,"type":"FOREX OTC"},{"symbol":"AUD/NZD","otc":true,"type":"FOREX OTC"},{"symbol":"CAD/JPY","otc":true,"type":"FOREX OTC"},{"symbol":"CAD/CHF","otc":true,"type":"FOREX OTC"},{"symbol":"NZD/JPY","otc":true,"type":"FOREX OTC"},{"symbol":"NZD/CHF","otc":true,"type":"FOREX OTC"},{"symbol":"NZD/CAD","otc":true,"type":"FOREX OTC"},{"symbol":"CHF/JPY","otc":true,"type":"FOREX OTC"},{"symbol":"USD/SGD","otc":true,"type":"FOREX OTC"},{"symbol":"USD/THB","otc":true,"type":"FOREX OTC"},{"symbol":"USD/TRY","otc":true,"type":"FOREX OTC"},{"symbol":"USD/ZAR","otc":true,"type":"FOREX OTC"},{"symbol":"USD/MXN","otc":true,"type":"FOREX OTC"},{"symbol":"BTC","otc":true,"type":"CRYPTO"},{"symbol":"ETH","otc":true,"type":"CRYPTO"},{"symbol":"SOL","otc":true,"type":"CRYPTO"},{"symbol":"BNB","otc":true,"type":"CRYPTO"},{"symbol":"XRP","otc":true,"type":"CRYPTO"},{"symbol":"ZEC","otc":true,"type":"CRYPTO"},{"symbol":"DOGE","otc":true,"type":"CRYPTO"},{"symbol":"ADA","otc":true,"type":"CRYPTO"},{"symbol":"HYPE","otc":true,"type":"CRYPTO"},{"symbol":"LINK","otc":true,"type":"CRYPTO"},{"symbol":"TON","otc":true,"type":"CRYPTO"},{"symbol":"AVAX","otc":true,"type":"CRYPTO"},{"symbol":"SUI","otc":true,"type":"CRYPTO"},{"symbol":"NEAR","otc":true,"type":"CRYPTO"},{"symbol":"INJ","otc":true,"type":"CRYPTO"},{"symbol":"AIGENSYN","otc":true,"type":"CRYPTO"},{"symbol":"LTC","otc":true,"type":"CRYPTO"},{"symbol":"PIEVERSE","otc":true,"type":"CRYPTO"},{"symbol":"PLAY","otc":true,"type":"CRYPTO"},{"symbol":"SAGA","otc":true,"type":"CRYPTO"},{"symbol":"SKYAI","otc":true,"type":"CRYPTO"},{"symbol":"DOT","otc":true,"type":"CRYPTO"},{"symbol":"KITE","otc":true,"type":"CRYPTO"},{"symbol":"TRUTH","otc":true,"type":"CRYPTO"},{"symbol":"SAHARA","otc":true,"type":"CRYPTO"},{"symbol":"XLM","otc":true,"type":"CRYPTO"},{"symbol":"PUMP","otc":true,"type":"CRYPTO"},{"symbol":"AAVE","otc":true,"type":"CRYPTO"},{"symbol":"ENA","otc":true,"type":"CRYPTO"},{"symbol":"PAXG","otc":true,"type":"CRYPTO"},{"symbol":"TAO","otc":true,"type":"CRYPTO"},{"symbol":"TIA","otc":true,"type":"CRYPTO"},{"symbol":"FIL","otc":true,"type":"CRYPTO"},{"symbol":"TRX","otc":true,"type":"CRYPTO"},{"symbol":"WLD","otc":true,"type":"CRYPTO"},{"symbol":"UNI","otc":true,"type":"CRYPTO"},{"symbol":"ONDO","otc":true,"type":"CRYPTO"},{"symbol":"VVV","otc":true,"type":"CRYPTO"},{"symbol":"B","otc":true,"type":"CRYPTO"},{"symbol":"SIREN","otc":true,"type":"CRYPTO"},{"symbol":"UB","otc":true,"type":"CRYPTO"},{"symbol":"Q","otc":true,"type":"CRYPTO"},{"symbol":"1000PEPE","otc":true,"type":"CRYPTO"},{"symbol":"1000SHIB","otc":true,"type":"CRYPTO"},{"symbol":"NVDA","otc":true,"type":"STOCK"},{"symbol":"AAPL","otc":true,"type":"STOCK"},{"symbol":"GOOGL","otc":true,"type":"STOCK"},{"symbol":"TSLA","otc":true,"type":"STOCK"},{"symbol":"MSFT","otc":true,"type":"STOCK"},{"symbol":"AMZN","otc":true,"type":"STOCK"},{"symbol":"META","otc":true,"type":"STOCK"},{"symbol":"PLTR","otc":true,"type":"STOCK"},{"symbol":"MSTR","otc":true,"type":"STOCK"},{"symbol":"AMD","otc":true,"type":"STOCK"},{"symbol":"AVGO","otc":true,"type":"STOCK"},{"symbol":"TSM","otc":true,"type":"STOCK"},{"symbol":"CRCL","otc":true,"type":"STOCK"},{"symbol":"INTC","otc":true,"type":"STOCK"},{"symbol":"MU","otc":true,"type":"STOCK"},{"symbol":"EWJ","otc":true,"type":"STOCK"},{"symbol":"HOOD","otc":true,"type":"STOCK"},{"symbol":"BABA","otc":true,"type":"STOCK"},{"symbol":"EWY","otc":true,"type":"STOCK"},{"symbol":"QCOM","otc":true,"type":"STOCK"},{"symbol":"COIN","otc":true,"type":"STOCK"},{"symbol":"QQQ","otc":true,"type":"STOCK"},{"symbol":"SPY","otc":true,"type":"STOCK"},{"symbol":"XAU","otc":true,"type":"COMMODITY"},{"symbol":"XAG","otc":true,"type":"COMMODITY"},{"symbol":"COPPER","otc":true,"type":"COMMODITY"},{"symbol":"XPT","otc":true,"type":"COMMODITY"},{"symbol":"CL","otc":true,"type":"COMMODITY"},{"symbol":"NATGAS","otc":true,"type":"COMMODITY"},{"symbol":"BZ","otc":true,"type":"COMMODITY"},{"symbol":"XPD","otc":true,"type":"COMMODITY"},{"symbol":"SPX","otc":true,"type":"INDEX"},{"symbol":"NDX","otc":true,"type":"INDEX"},{"symbol":"DJI","otc":true,"type":"INDEX"},{"symbol":"COMP","otc":true,"type":"INDEX"},{"symbol":"RUT","otc":true,"type":"INDEX"},{"symbol":"SOX","otc":true,"type":"INDEX"},{"symbol":"OEX","otc":true,"type":"INDEX"},{"symbol":"DJT","otc":true,"type":"INDEX"},{"symbol":"DJU","otc":true,"type":"INDEX"}];
   const feeds = new Map();
@@ -67,7 +67,7 @@
         signalPassesAccuracyGate(k, expiryDuration(), confirmed.direction)) {
       confirmed.lastEmittedAt = confirmed.confirmedAt;
       const requestedAt = Date.now();
-      window.dispatchEvent(new CustomEvent("binodex:signal", { detail: {
+      window.dispatchEvent(new CustomEvent("binarium:signal", { detail: {
         symbol: tick.symbol, otc: tick.otc, direction: confirmed.direction,
         strength: Number(confirmed.strength || 0), price: tick.price,
         requestedAt, expiresAt: requestedAt + expiryDuration(),
@@ -77,11 +77,11 @@
     }
     if (k === currentKey()) scheduleSelectedRender();
   }
-  window.addEventListener("binodex:tick", e => {
+  window.addEventListener("binarium:tick", e => {
     const tick = parseTick(e.detail);
     if (tick) storeTick(tick);
   });
-  window.addEventListener("binodex:history", e => {
+  window.addEventListener("binarium:history", e => {
     const events = Array.isArray(e.detail?.events) ? e.detail.events : [];
     let changed = false;
     for (const event of events) {
@@ -108,7 +108,7 @@
       updateTerminal();
     }
   });
-  window.addEventListener("binodex:feedstatus", e => {
+  window.addEventListener("binarium:feedstatus", e => {
     const d = e.detail || {};
     const el = $("connectionText");
     if (el) el.textContent = String(d.state || "WS").toUpperCase();
@@ -354,7 +354,7 @@
   const MIN_ACCURACY_SAMPLES = 30;
   const MIN_SIGNAL_ACCURACY = 85;
   function trimJournalRows(rows, maxRows = JOURNAL_MAX_ROWS) {
-    return window.BinoDexSignalJournal.trimJournalRows(rows, maxRows, JOURNAL_LANE_SAMPLES, 5);
+    return window.BinariumSignalJournal.trimJournalRows(rows, maxRows, JOURNAL_LANE_SAMPLES, 5);
   }
   let journal = [];
   try {
@@ -400,14 +400,14 @@
           return { samples: settled.length, wins, losses: settled.length - wins,
             accuracy: settled.length ? wins / settled.length * 100 : 0 };
         })()
-      : window.BinoDexSignalJournal.calculateAccuracy(journal, key, duration, lane, MIN_ACCURACY_SAMPLES);
+      : window.BinariumSignalJournal.calculateAccuracy(journal, key, duration, lane, MIN_ACCURACY_SAMPLES);
     journalStatsCache.set(cacheKey, stats);
     return stats;
   }
   function signalPassesAccuracyGate(key, duration = expiryDuration(), direction = null) {
     if (direction !== "UP" && direction !== "DOWN") return false;
     const stats = accuracyStats(key, duration, direction);
-    return window.BinoDexSignalJournal.passesAccuracyGate(stats, MIN_ACCURACY_SAMPLES, MIN_SIGNAL_ACCURACY);
+    return window.BinariumSignalJournal.passesAccuracyGate(stats, MIN_ACCURACY_SAMPLES, MIN_SIGNAL_ACCURACY);
   }
 
   function renderJournal() {
@@ -673,7 +673,7 @@
     if (!bars.length) host.setAttribute("aria-label", "Нет полученных свечей. Ожидание реальных котировок WebSocket.");
     else host.setAttribute("aria-label", "Свечной график " + selected.symbol + (selected.otc ? " OTC" : " Forex"));
   }
-  window.addEventListener("binodex:chartlibready", () => {
+  window.addEventListener("binarium:chartlibready", () => {
     renderChart();
     requestAnimationFrame(() => { if (tvChart) tvChart.applyOptions({ width: Math.max(320, $("candleChart")?.clientWidth || 900) }); });
   });
@@ -850,7 +850,7 @@
       ? {...analysis,direction:"WAIT",voteStrength:0,reason:"BUY/SELL пока скрыт: проверено "+accuracy.samples+"/30 последних сделок, точность "+accuracy.accuracy.toFixed(1)+"%. Нужны минимум 30 сделок и не менее 85% на последних 30 проверках."}
       : analysis;
     requestedSignal={key:currentKey(),analysis:fresh?gatedAnalysis:{...analysis,direction:"WAIT",voteStrength:0,reason:"Нет свежих котировок — запроси сигнал после восстановления потока"},price:fresh?last.price:null,tickCount:list.length,requestedAt,expiresAt:requestedAt+expiryDuration()};
-    window.dispatchEvent(new CustomEvent("binodex:signal", { detail: {
+    window.dispatchEvent(new CustomEvent("binarium:signal", { detail: {
       symbol: selected.symbol, otc: selected.otc,
       direction: requestedSignal.analysis.direction,
       strength: Number(requestedSignal.analysis.voteStrength || 0),
@@ -923,5 +923,5 @@
   // Re-evaluate freshness even when the upstream feed silently stalls.
   setInterval(()=>{scan();updateLiveStatus();updateTerminal();},5000);
   window.addEventListener("resize",renderChart);
-  window.addEventListener("binodex:chartlibready",renderChart);
+  window.addEventListener("binarium:chartlibready",renderChart);
 })();
