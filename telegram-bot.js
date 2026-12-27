@@ -69,9 +69,9 @@ async function handleUpdate(update) {
   }
   if (command === "/help") {
     return send(chatId,
-      "<b>Binarium AI</b>\\n\\n" +
-      "Все функции находятся внутри Mini App: терминал, рынки, сигналы и аналитика.\\n" +
-      "Открой приложение через кнопку меню Telegram «Открыть терминал».\\n\\n" +
+      "<b>Binarium AI</b>\n\n" +
+      "Все функции находятся внутри Mini App: терминал, рынки, сигналы и аналитика.\n" +
+      "Открой приложение через кнопку меню Telegram «Открыть терминал».\n\n" +
       "Бот нужен для уведомлений. Он не открывает сделки; автоматическая торговля отключена."
     );
   }
@@ -148,6 +148,7 @@ if (TOKEN) {
     .catch(error => console.error("[TELEGRAM] Mini App menu button setup failed:", error.message));
   // Keep the chat command list empty: the Mini App is opened from Telegram menu.
   telegram("setMyCommands", { commands: [] })
+    .then(() => console.log("[TELEGRAM] legacy command list cleared"))
     .catch(error => console.error("[TELEGRAM] command menu cleanup failed:", error.message));
   const registerWebhook = async (attempt = 0) => {
     try {
