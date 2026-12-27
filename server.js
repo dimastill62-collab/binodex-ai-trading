@@ -335,6 +335,25 @@ app.post("/api/telegram/auth", (req, res) => {
   res.json({ ok: true, user });
 });
 
+app.get("/api/markets", (_req, res) => {
+  res.set("Access-Control-Allow-Origin", "*");
+  res.set("Cache-Control", "no-store");
+  const markets = [...marketHistory.entries()].map(([key, rows]) => {
+    const last = rows[rows.length - 1];
+    const [symbol, otc] = key.split("|");
+    return {
+      symbol: symbol + (otc === "true" ? "-OTC" : ""),
+      baseSymbol: symbol,
+      otc: otc === "true",
+      ticks: rows.length,
+      lastPrice: last?.price ?? null,
+      lastTimestamp: last?.timestamp ?? null,
+      lastTickAt: last?.timestamp ? (Number(last.timestamp) < 1e12 ? Number(last.timestamp) * 1000 : Number(last.timestamp)) : null
+    };
+  }).sort((a, b) => a.symbol.localeCompare(b.symbol));
+  res.json({ source: "BinoDex direct WebSocket", observedOnly: true, count: markets.length, markets });
+});
+
 app.get("/api/health", (_req, res) => {
   res.set("Access-Control-Allow-Origin", "*");
   res.set("Cache-Control", "no-store");
