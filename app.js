@@ -435,6 +435,11 @@
     };
     const buy = laneSummary("UP");
     const sell = laneSummary("DOWN");
+    const activeBuy = accuracyStats(currentKey(), expiryDuration(), "UP");
+    const activeSell = accuracyStats(currentKey(), expiryDuration(), "DOWN");
+    const activeLabel = (stats) => stats.samples >= MIN_ACCURACY_SAMPLES
+      ? stats.accuracy.toFixed(1) + "%"
+      : "Мало данных";
     const recent = journal.slice(-12).reverse();
     const horizons = [5000,10000,15000,30000,45000,60000,300000];
     const horizonStats = horizons.map(ms => {
@@ -455,6 +460,9 @@
       metric("BUY · ТОЧНОСТЬ", buy) +
       metric("SELL · ТОЧНОСТЬ", sell) +
       '<div>НИЧЬИ / ОЖИДАЮТ <b>' + ties + ' / ' + pending + '</b></div></div>' +
+      '<div class="journal-current"><b>ВЫБРАННЫЙ АКТИВ · ' + safe(selected.symbol) + (selected.otc ? ' OTC' : ' FOREX') + ' · ' + Math.round(expiryDuration() / 1000) + ' сек.</b>' +
+      '<div><span>BUY <strong>' + activeLabel(activeBuy) + '</strong><small>' + activeBuy.wins + ' / ' + activeBuy.losses + ' · ' + activeBuy.samples + '/30</small></span>' +
+      '<span>SELL <strong>' + activeLabel(activeSell) + '</strong><small>' + activeSell.wins + ' / ' + activeSell.losses + ' · ' + activeSell.samples + '/30</small></span></div></div>' +
       '<p class="terminal-details">Допуск BUY и SELL считается независимо: для конкретного актива, направления и выбранной экспирации нужны 30 последних завершённых проверок с точностью не ниже 85%. Ничьи не входят в расчёт точности. Матрица ниже показывает BUY и SELL отдельно по каждой экспирации, суммарно по активам; это обзор, а не допуск отдельного инструмента. Если выборка меньше 30 или порог не достигнут, система показывает WAIT. Прошлые результаты не гарантируют будущую точность.</p>' +
       '<div class="expiry-matrix">' + horizonStats + '</div>' +
       (recent.length ? recent.map(x => '<div class="market-row"><span class="asset">' + safe(x.symbol) + (x.otc ? ' · OTC' : '') +
