@@ -347,16 +347,56 @@
   // Forward-test journal: each expiry runs its own non-overlapping live test window.
   // A new sample starts only after the prior sample for that expiry has settled.
   const JOURNAL_KEY = "binodex_signal_forward_journal_v1";
-  const JOURNAL_MAX_ROWS = 5000;
+  // Retain a complete rolling window per asset/expiry/direction instead of a
+  // global FIFO, which previously let busy symbols evict quieter symbols.
+  const JOURNAL_MAX_ROWS = 24000;
+  const JOURNAL_LANE_SAMPLES = 30;
   const MIN_ACCURACY_SAMPLES = 30;
   const MIN_SIGNAL_ACCURACY = 85;
+  function trimJournalRows(rows, maxRows = JOURNAL_MAX_ROWS) {
+    const lanes = new Map();
+    for (const item of rows) {
+      if (!item || typeof item !== "object" || !item.key ||
+          !Number.isFinite(Number(item.duration)) ||
+          (item.direction !== "UP" && item.direction !== "DOWN")) continue;
+      const laneKey = item.key + ":" + item.duration + ":" + item.direction;
+      if (!lanes.has(laneKey)) lanes.set(laneKey, []);
+      lanes.get(laneKey).push(item);
+    }
+    const retained = [];
+    for (const lane of lanes.values()) {
+      const settled = lane.filter(item => item.result === "WIN" || item.result === "LOSS" || item.result === "TIE");
+      const keep = new Set(settled.slice(-JOURNAL_LANE_SAMPLES));
+      for (const item of lane) if (item.result === "PENDING") keep.add(item);
+      for (const item of lane) if (keep.has(item)) retained.push(item);
+    }
+    retained.sort((a, b) => Number(a.entryTime || 0) - Number(b.entryTime || 0));
+    // Last-resort storage bound. Normal operation keeps 30 outcomes in every
+    // lane; this bound protects localStorage on unusually large market lists.
+    return retained.length > maxRows ? retained.slice(-maxRows) : retained;
+  }
   let journal = [];
   try {
     const saved = JSON.parse(localStorage.getItem(JOURNAL_KEY) || "[]");
-    if (Array.isArray(saved)) journal = saved.filter(x => x && typeof x === "object").slice(-JOURNAL_MAX_ROWS);
+    if (Array.isArray(saved)) journal = trimJournalRows(saved);
   } catch { journal = []; }
   function saveJournal() {
-    try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal.slice(-JOURNAL_MAX_ROWS))); } catch {}
+    journal = trimJournalRows(journal);
+    try {
+      localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal));
+    } catch {
+      // Quota recovery preserves recent per-lane outcomes before sacrificing
+      // older history; accuracy remains unavailable until a full 30 remain.
+      try {
+        journal = trimJournalRows(journal, 12000);
+        localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal));
+      } catch {
+        try {
+          journal = trimJournalRows(journal, 6000);
+          localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal));
+        } catch {}
+      }
+    }
   }
   function expiryDuration() {
     const v = $("terminalExpiry")?.value || "1m";
@@ -479,7 +519,6 @@
       }
     }
 
-    if (journal.length > JOURNAL_MAX_ROWS) journal = journal.slice(-JOURNAL_MAX_ROWS);
     if (changed) {
       journalStatsCache.clear();
       saveJournal();
