@@ -716,7 +716,7 @@ html.telegram-miniapp .signals-scanner {
 .trade-terminal-app .signal-summary{margin:12px;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .trade-terminal-app .signal-summary article{padding:12px 8px}
 .trade-terminal-app .scanner,.trade-terminal-app .feed-panel{padding:14px}
-.trade-terminal-app .trade-bottom-nav{position:fixed;z-index:60;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:rgba(7,16,31,.97);border-top:1px solid #263957;backdrop-filter:blur(18px)}
+ .trade-terminal-app .trade-bottom-nav{position:fixed;z-index:60;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:rgba(7,16,31,.97);border-top:1px solid #263957;backdrop-filter:blur(18px)}
 .trade-terminal-app .trade-bottom-nav button{border:0;background:transparent;color:#8294b1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:5px 2px;font:10px Manrope,sans-serif;min-width:0}
 .trade-terminal-app .trade-bottom-nav button.active{color:#8fcfff}
 .trade-terminal-app .trade-nav-icon{font-size:20px;line-height:1.1}
@@ -816,7 +816,7 @@ body.signals-page{min-height:100vh;background:radial-gradient(ellipse at 75% 0%,
 .audit-stats>div{background:#0a2040;border-color:#18375e}
 .audit-stats b{color:#f2f7ff}
 .terminal-footnote{color:#8199b9;font-size:10px;line-height:1.55}
-.trade-bottom-nav{position:sticky;bottom:8px;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:20px -4px 0;padding:7px;border:1px solid #18375e;border-radius:16px;background:#06152ef2;backdrop-filter:blur(16px);box-shadow:0 8px 30px #0006}
+ .trade-bottom-nav{position:sticky;bottom:8px;z-index:20;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:20px -4px 0;padding:7px;border:1px solid #18375e;border-radius:16px;background:#06152ef2;backdrop-filter:blur(16px);box-shadow:0 8px 30px #0006}
 .trade-bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;padding:9px 3px;border:1px solid transparent;border-radius:11px;background:transparent;color:#9bb0ce;cursor:pointer}
 .trade-bottom-nav button span{font-size:19px;line-height:1}
 .trade-bottom-nav button small{font:600 10px Manrope,sans-serif;white-space:nowrap}
