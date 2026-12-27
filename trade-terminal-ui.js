@@ -8,7 +8,8 @@
     { id: "indicators", label: "Анализ" },
     { id: "forecast", label: "Стратегия" },
     { id: "calendar", label: "Календарь" },
-    { id: "journal", label: "Статистика" }
+    { id: "journal", label: "Статистика" },
+    { id: "notifications", label: "Оповещения" }
   ];
   const oldTabs = terminal.querySelector(".terminal-tabs");
   if (oldTabs) oldTabs.hidden = true;
@@ -16,7 +17,7 @@
   nav.className = "trade-bottom-nav";
   nav.setAttribute("aria-label", "Разделы Binarium AI");
   nav.innerHTML = tabs.map((tab,i) =>
-    '<button type="button" data-pane-target="'+tab.id+'" class="'+(i===0?"active":"")+'" aria-pressed="'+(i===0)+'"><span>'+["↗","▦","◇","▣","▤"][i]+'</span><small>'+tab.label+'</small></button>'
+    '<button type="button" data-pane-target="'+tab.id+'" class="'+(i===0?"active":"")+'" aria-pressed="'+(i===0)+'"><span>'+["↗","▦","◇","▣","▤","♧"][i]+'</span><small>'+tab.label+'</small></button>'
   ).join("");
   terminal.appendChild(nav);
   function show(id) {
