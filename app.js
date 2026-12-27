@@ -540,7 +540,7 @@
       return signalPassesAccuracyGate(keyOf(s.symbol,s.otc),duration,s.direction);
     }).map(s=>{
       const stats=accuracyStats(keyOf(s.symbol,s.otc),duration,s.direction);
-      return {...s,stats,rankScore:stats.accuracy*1000+s.voteStrength};
+      return {...s,stats};
     }).sort((a,b)=>b.stats.accuracy-a.stats.accuracy||b.voteStrength-a.voteStrength||b.count-a.count);
     const name=$("bestAssetName"),dir=$("bestAssetDirection"),reason=$("bestAssetReason");
     const status=$("bestAssetStatus"),accuracy=$("bestAssetAccuracy"),strength=$("bestAssetStrength");
