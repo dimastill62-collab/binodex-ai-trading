@@ -1,44 +1,66 @@
-# BinoDex Signals
+# Binarium AI
 
-Read-only market analysis terminal and Telegram bot. The project displays technical signals; it does not execute trades.
+Компактный read-only терминал технического анализа и Telegram Mini App. Проект формирует BUY/SELL/WAIT оценки и ведёт журнал их последующей проверки. Автоматические сделки не открываются.
 
-## Features
-- Live Forex and OTC market data through the server-side BinoDex WebSocket gateway.
-- UP / DOWN / WAIT technical signals with stale-data protection.
-- Manual signal generation for the selected asset and expiry; confirmed signals are locked to avoid tick-by-tick flicker.
-- Candlestick chart built from received WebSocket quotes.
-- Indicator breakdown, signal forward-test journal, and market scanner.
-- Telegram bot commands: /start, /help, /terminal, /signal, /status, and /markets.
-- Telegram Mini App launch button and server-side validation of Telegram `initData`.
-- Responsive Telegram Mini App layout and Telegram WebApp lifecycle integration.
+## Возможности
 
-## Important limitations
-- Read-only mode: no broker demo or real orders are sent.
-- The market WebSocket is used only for quote data; it is not an order-placement API.
-- Signal strength is indicator agreement, not a measured probability of winning.
-- The forward-test journal is an observation tool, not a guarantee of future performance.
-- Only instruments actually received from the upstream feed can be analyzed; a selector entry alone does not prove that an asset is available.
+- Компактная панель выбора актива и экспирации.
+- Анализ доступных ценовых наблюдений и технических индикаторов.
+- Сигналы BUY/SELL/WAIT с защитой от устаревших котировок.
+- Forward-test журнал: исход сигнала оценивается по последующим наблюдениям рынка.
+- Статистика отдельно по активу, экспирации и направлению.
+- Справочные внешние цены для ограниченного набора рынков.
+- Экономические новости и календарь.
+- Telegram Mini App, проверка Telegram initData и настройки уведомлений.
+- Read-only режим: брокерские ордера не отправляются.
 
-## Run
-`npm install`
-`npm start`
+## Важные ограничения
 
-## Telegram setup
-The configured Telegram bot username is [@BinoDexSignalsBot](https://t.me/BinoDexSignalsBot).
+- Внешние цены Yahoo Finance — только справочные. Они не являются официальными котировками Binarium, не отражают OTC-цены брокера и не подтверждают доступность актива на платформе.
+- Подключение `BINARIUM_MARKET_WS_URL` считается непроверенным upstream-источником, пока протокол, происхождение и соответствие котировок не подтверждены.
+- Наличие актива в списке не доказывает, что для него доступны реальные котировки.
+- Процент forward-test отражает только уже завершённые наблюдения и не гарантирует будущую точность.
+- Порог выборки/точности ограничивает выдачу сигналов; система не подменяет недостаток данных случайными BUY/SELL.
+- Уведомления Telegram отправляются при открытом Mini App и появлении подтверждённого сигнала. Постоянное фоновое сканирование пока не реализовано.
+- Сервис не подключён к размещению ордеров и не управляет торговым счётом.
 
-1. Open [@BinoDexSignalsBot](https://t.me/BinoDexSignalsBot) and create or manage its token with [@BotFather](https://t.me/BotFather).
-2. In Render, set `TELEGRAM_BOT_TOKEN` on the BinoDex backend service. The bot uses long polling and starts automatically after deploy.
-3. Optionally set `TELEGRAM_MINI_APP_URL` to the public terminal URL. Default: `https://binodex-ai-market-terminal.onrender.com/`.
-4. In BotFather, configure the bot's Mini App / Menu Button and use the same terminal URL.
-5. Open the bot and send `/start`. The command menu also exposes /terminal, /status, /markets, and /help.
+## Запуск
 
-Keep the bot token private. Do not commit it to GitHub or paste it into source files.
+```bash
+npm install
+npm start
+```
 
-The Mini App validates Telegram identity through `POST /api/telegram/auth`; the backend requires `TELEGRAM_BOT_TOKEN` and verifies the raw Telegram `initData`. The bot can respond to commands without the Mini App being configured, but its launch button requires a valid public URL and BotFather Mini App configuration.
+Требуется Node.js 20 или новее.
+
+## Переменные окружения
+
+- `PORT` — порт HTTP-сервера (Render задаёт автоматически).
+- `TELEGRAM_BOT_TOKEN` — токен Telegram-бота; хранить только в Secrets/Environment Variables Render.
+- `TELEGRAM_MINI_APP_URL` — публичный адрес Mini App, если нужно переопределить значение по умолчанию.
+- `BINARIUM_MINI_APP_ORIGIN` — разрешённый origin Mini App для Telegram CORS.
+- `BINARIUM_MARKET_WS_URL` — WebSocket endpoint upstream-источника. Не задавать, пока источник и протокол не подтверждены.
+
+## Telegram
+
+1. Создать или настроить бота через BotFather.
+2. Добавить `TELEGRAM_BOT_TOKEN` в Environment Variables Render — не отправлять токен в чат и не сохранять в Git.
+3. Настроить Mini App URL в BotFather.
+4. Открыть чат с ботом и отправить `/start`.
+5. Для уведомлений открыть Mini App → «Оповещения» и включить нужные направления.
 
 ## API
-- `GET /api/health` — market gateway status.
-- `GET /api/markets` — only actually observed market quotes and freshness.
-- `POST /api/telegram/auth` — validates raw Telegram WebApp `initData`; never trusts `initDataUnsafe`.
 
-The server exposes the static website and market-data WebSocket gateway.
+- `GET /api/health` — состояние сервиса и подключений.
+- `GET /api/markets` — наблюдавшиеся цены, свежесть и источник.
+- `GET /api/news` — экономические новости.
+- `GET /api/calendar` — экономический календарь.
+- `POST /api/telegram/auth` — проверка Telegram WebApp initData.
+- `POST /api/telegram/notify` — отправка проверенного уведомления пользователю.
+- `/ws/market` — WebSocket-шлюз рыночных событий.
+
+## Тесты
+
+```bash
+npm test
+```
