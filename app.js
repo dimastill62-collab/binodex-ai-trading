@@ -23,6 +23,11 @@
     if (typeof v === "string") { try { v = JSON.parse(v); } catch { return null; } }
     if (!v || typeof v !== "object") return null;
     const candidate = v.data && typeof v.data === "object" ? v.data : v;
+    const source = String(candidate.source || "").toLowerCase();
+    const sourceType = String(candidate.sourceType || "").toLowerCase();
+    // Defence in depth: delayed/unofficial reference prices must never enter
+    // the signal engine, even if a future gateway change mixes history streams.
+    if (sourceType.includes("reference") || source.includes("exchangerate.dev") || source.includes("yahoo finance")) return null;
     const price = Number(candidate.price ?? candidate.close ?? candidate.last ?? candidate.rate ?? candidate.value);
     const rawTime = Number(candidate.timestamp ?? candidate.time ?? candidate.ts ?? envelope.receivedAt ?? Date.now());
     if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return null;
