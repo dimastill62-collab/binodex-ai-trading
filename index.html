@@ -40,14 +40,14 @@
 
     <section class="terminal-panel panel" id="terminalPanel">
       <div class="panel-head"><div><div class="eyebrow">BINARIUM AI · SIGNAL TERMINAL</div><h2>Торговая сигнальная панель</h2></div><span class="tag" id="panelLiveState">ОЖИДАНИЕ ДАННЫХ</span></div>
-      <div class="reference-feed-panel"><div class="reference-feed-heading"><b>СПРАВОЧНЫЕ КОТИРОВКИ</b><span id="referenceFeedState">ПОДКЛЮЧЕНИЕ…</span></div><div id="referenceQuotes" class="reference-quote-grid"><span class="reference-quote-empty">Загрузка внешних рыночных цен…</span></div><div class="reference-feed-note">Внешний источник · не официальные котировки Binarium · не использовать для входа в сделки</div></div>
+      <div class="reference-feed-panel"><div class="reference-feed-heading"><b>СПРАВОЧНЫЕ КОТИРОВКИ</b><span id="referenceFeedState">ПОДКЛЮЧЕНИЕ…</span></div><div id="referenceQuotes" class="reference-quote-grid"><span class="reference-quote-empty">Загрузка внешних рыночных цен…</span></div><div class="reference-feed-note">Forex: бесплатные справочные курсы с задержкой около 15 минут от <a href="https://exchangerate.dev" target="_blank" rel="noopener noreferrer">Rates by Exchangerate.dev</a>. Crypto: Yahoo Finance, неофициально. Это НЕ котировки Binarium или OTC и не источник для входа в сделки.</div></div>
       <div class="terminal-controls">
         <label>АКТИВ<select id="terminalAsset"><option value="USD/JPY|true">USD/JPY · OTC</option><option value="USD/CAD|true">USD/CAD · OTC</option><option value="EUR/USD|true">EUR/USD · OTC</option><option value="GBP/USD|true">GBP/USD · OTC</option><option value="EUR/JPY|true">EUR/JPY · OTC</option><option value="AUD/USD|true">AUD/USD · OTC</option><option value="GBP/JPY|true">GBP/JPY · OTC</option><option value="EUR/GBP|true">EUR/GBP · OTC</option><option value="USD/CHF|true">USD/CHF · OTC</option><option value="NZD/USD|true">NZD/USD · OTC</option><option value="USD/JPY|false">USD/JPY · Forex</option><option value="USD/CAD|false">USD/CAD · Forex</option><option value="EUR/USD|false">EUR/USD · Forex</option><option value="GBP/USD|false">GBP/USD · Forex</option><option value="EUR/JPY|false">EUR/JPY · Forex</option><option value="AUD/USD|false">AUD/USD · Forex</option><option value="GBP/JPY|false">GBP/JPY · Forex</option><option value="EUR/GBP|false">EUR/GBP · Forex</option><option value="USD/CHF|false">USD/CHF · Forex</option><option value="NZD/USD|false">NZD/USD · Forex</option></select></label>
         <label>ЭКСПИРАЦИЯ<select id="terminalExpiry"><option value="5s">5 секунд</option><option value="10s">10 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="45s">45 секунд</option><option value="1m" selected>1 минута</option><option value="5m">5 минут</option></select></label>
         <button class="primary-btn" id="getSignalBtn" type="button">Получить сигнал</button>
       </div>
       <div class="terminal-favorites"><button type="button" id="favoriteToggle" class="favorite-toggle" aria-pressed="false">☆ В ИЗБРАННОЕ</button><div id="favoriteAssets" class="favorite-assets" aria-label="Избранные активы"></div></div>
-      <div class="selected-reference-quote" id="selectedReferenceQuote" aria-live="polite"><div><small>ЦЕНА ВНЕШНЕГО РЫНКА</small><b id="selectedReferenceSymbol">EUR/USD</b></div><strong id="selectedReferencePrice">—</strong><span id="selectedReferenceTime">Нет свежих данных</span></div>
+      <div class="selected-reference-quote" id="selectedReferenceQuote" aria-live="polite"><div><small>СПРАВОЧНАЯ ЦЕНА ВНЕШНЕГО FOREX</small><b id="selectedReferenceSymbol">EUR/USD</b></div><strong id="selectedReferencePrice">—</strong><span id="selectedReferenceTime">Нет свежих данных</span></div>
       <div class="terminal-result" id="terminalResult"><span class="terminal-result-label">СИГНАЛ</span><strong class="terminal-wait">ОЖИДАЕТ НАЖАТИЯ</strong><small>Нажми «Получить сигнал», чтобы выполнить анализ текущих котировок</small></div>
       <div class="terminal-tabs" role="tablist" aria-label="Разделы терминала"><button type="button" class="terminal-tab active" data-tab="signal">Сигналы</button><button type="button" class="terminal-tab" data-tab="indicators">Анализ</button><button type="button" class="terminal-tab" data-tab="forecast">Стратегия</button><button type="button" class="terminal-tab" data-tab="calendar">Календарь</button><button type="button" class="terminal-tab" data-tab="journal">Статистика</button><button type="button" class="terminal-tab" data-tab="notifications">Оповещения</button></div>
       <div class="terminal-tab-content" data-pane="notifications"><div class="notification-settings"><div><b>Уведомления о сигналах</b><p>Оповещения браузера работают, пока терминал открыт. Включай только нужные направления.</p></div><label class="notification-option"><span><b>BUY</b><small>Уведомлять о сигналах на рост</small></span><input id="notifyBuy" type="checkbox"></label><label class="notification-option"><span><b>SELL</b><small>Уведомлять о сигналах на снижение</small></span><input id="notifySell" type="checkbox"></label><label class="notification-option"><span><b>Telegram</b><small>Отправлять подтверждённые сигналы в чат с ботом</small></span><input id="notifyTelegram" type="checkbox"></label><button class="soft-btn notification-permission" id="notificationPermissionBtn" type="button">Разрешить уведомления браузера</button><small id="notificationStatus" class="notification-status" aria-live="polite">Уведомления выключены.</small><small class="notification-note">Для Telegram открой чат с ботом и нажми /start. Серверная подписка сохраняется при открытом Mini App. Фоновая отправка включится только после подтверждения официального источника котировок. Сделки автоматически не открываются.</small></div></div>
@@ -120,24 +120,28 @@
         renderFavorites();
       });
       function renderSelected() {
-        const symbol = document.getElementById("terminalAsset")?.value?.split("|")[0] || "EUR/USD";
+        const [symbol, otcFlag] = (document.getElementById("terminalAsset")?.value || "EUR/USD|false").split("|");
         const quote = rows.get(symbol);
-        if (selectedSymbol) selectedSymbol.textContent = symbol;
+        if (selectedSymbol) selectedSymbol.textContent = symbol + (otcFlag === "true" ? " · ВНЕШНИЙ FOREX, НЕ OTC" : " · FOREX");
         if (selectedPrice) selectedPrice.textContent = quote ? fmt(symbol, quote.price) : "—";
         if (selectedTime) {
-          const age = quote ? Math.max(0, Date.now() - quote.time) : Infinity;
-          selectedTime.textContent = !quote ? "Нет данных для этого актива" : (age < 180000 ? "Обновлено " : "Устаревшая цена · ") + new Date(quote.time).toLocaleTimeString() + " · внешний рынок";
+          const receivedAge = quote ? Math.max(0, Date.now() - (quote.receivedAt || quote.time)) : Infinity;
+          const providerAge = quote ? Math.max(0, Date.now() - quote.time) : Infinity;
+          const providerFresh = quote && !quote.providerStale && receivedAge < (quote.sourceType === "delayed-reference" ? 30 * 60 * 1000 : 180000);
+          const delay = quote?.sourceType === "delayed-reference" ? " · задержка около 15 мин" : " · внешний источник";
+          selectedTime.textContent = !quote ? "Нет данных для этого актива" : (providerFresh ? "Данные источника: " : "Устаревшая цена · ") + new Date(quote.time).toLocaleTimeString() + delay + (otcFlag === "true" ? " · не OTC" : "");
         }
       }
       function render() {
         if (!host) return;
         const values = [...rows.values()].sort((a,b) => a.symbol.localeCompare(b.symbol));
         host.innerHTML = values.length ? values.map(q => {
-          const age = Math.max(0, Date.now() - q.time);
-          const fresh = age < 180000;
-          return '<div class="reference-quote' + (fresh ? '' : ' stale') + '"><span>' + q.symbol + '</span><b>' + fmt(q.symbol,q.price) + '</b><small>' + (fresh ? 'ОБНОВЛЯЕТСЯ' : 'ЗАДЕРЖКА') + '</small></div>';
+          const receivedAge = Math.max(0, Date.now() - (q.receivedAt || q.time));
+          const fresh = !q.providerStale && receivedAge < (q.sourceType === "delayed-reference" ? 30 * 60 * 1000 : 180000);
+          const label = q.sourceType === "delayed-reference" ? (fresh ? "ЗАДЕРЖКА ~15 МИН" : "УСТАРЕЛА") : (fresh && Date.now() - q.time < 180000 ? "ОБНОВЛЯЕТСЯ" : "ЗАДЕРЖКА");
+          return '<div class="reference-quote' + (fresh ? '' : ' stale') + '"><span>' + q.symbol + '</span><b>' + fmt(q.symbol,q.price) + '</b><small>' + label + '</small></div>';
         }).join("") : '<span class="reference-quote-empty">Ожидание данных внешнего источника…</span>';
-        if (state) state.textContent = values.length ? 'ПОЛУЧЕНО: ' + values.length : 'ОЖИДАНИЕ';
+        if (state) state.textContent = values.length ? 'ПОЛУЧЕНО: ' + values.length + ' · СПРАВОЧНЫЕ' : 'ОЖИДАНИЕ';
         renderSelected();
       }
       document.getElementById("terminalAsset")?.addEventListener("change", () => { renderSelected(); renderFavorites(); });
@@ -146,7 +150,11 @@
         const raw = Array.isArray(envelope.event) ? envelope.event[1] : envelope.event || envelope.data || {};
         if (!raw || !raw.symbol || !Number.isFinite(Number(raw.price))) return;
         const stamp = Number(raw.timestamp);
-        rows.set(String(raw.symbol), { symbol:String(raw.symbol), price:Number(raw.price), time:stamp < 1e12 ? stamp * 1000 : stamp });
+        rows.set(String(raw.symbol), {
+          symbol:String(raw.symbol), price:Number(raw.price), time:stamp < 1e12 ? stamp * 1000 : stamp,
+          receivedAt:Number(raw.receivedAt) || Date.now(), source:String(raw.source || "external reference"),
+          sourceType:String(raw.sourceType || "unofficial-reference"), providerStale:raw.providerStale === true
+        });
         render();
       });
       renderFavorites();
