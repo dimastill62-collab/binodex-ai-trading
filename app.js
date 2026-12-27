@@ -393,24 +393,47 @@
     const host = $("journalContent");
     if (!host) return;
     const settled = journal.filter(x => x.result === "WIN" || x.result === "LOSS");
-    const recentSettled = settled.slice(-MIN_ACCURACY_SAMPLES);
-    const wins = recentSettled.filter(x => x.result === "WIN").length;
-    const losses = recentSettled.length - wins;
     const ties = journal.filter(x => x.result === "TIE").length;
     const pending = journal.filter(x => x.result === "PENDING").length;
-    const accuracy = recentSettled.length >= MIN_ACCURACY_SAMPLES ? (wins / recentSettled.length * 100).toFixed(1) + "%" : "Мало данных";
+    const laneSummary = direction => {
+      const rows = settled.filter(x => x.direction === direction).slice(-MIN_ACCURACY_SAMPLES);
+      const wins = rows.filter(x => x.result === "WIN").length;
+      return {
+        samples: rows.length, wins, losses: rows.length - wins,
+        accuracy: rows.length ? wins / rows.length * 100 : 0,
+        label: rows.length >= MIN_ACCURACY_SAMPLES ? (wins / rows.length * 100).toFixed(1) + "%" : "Мало данных"
+      };
+    };
+    const buy = laneSummary("UP");
+    const sell = laneSummary("DOWN");
     const recent = journal.slice(-12).reverse();
-    const horizons=[5000,10000,15000,30000,45000,60000,300000];
-    const horizonStats=horizons.map(ms=>{
-      const rows=journal.filter(x=>x.duration===ms&&(x.result==="WIN"||x.result==="LOSS")).slice(-MIN_ACCURACY_SAMPLES);
-      const w=rows.filter(x=>x.result==="WIN").length,l=rows.length-w;
-      const pct=rows.length>=MIN_ACCURACY_SAMPLES?(w/rows.length*100).toFixed(1)+"%":"Недостаточно данных";
-      return '<div class="expiry-stat"><small>'+Math.round(ms/1000)+' СЕК.</small><b>'+pct+'</b><span>'+w+' / '+l+' · '+rows.length+' последних</span></div>';
+    const horizons = [5000,10000,15000,30000,45000,60000,300000];
+    const horizonStats = horizons.map(ms => {
+      const lane = direction => {
+        const rows = journal.filter(x => x.duration === ms && x.direction === direction &&
+          (x.result === "WIN" || x.result === "LOSS")).slice(-MIN_ACCURACY_SAMPLES);
+        const wins = rows.filter(x => x.result === "WIN").length;
+        const accuracy = rows.length ? (wins / rows.length * 100).toFixed(1) + "%" : "—";
+        return '<span>' + (direction === "UP" ? "BUY " : "SELL ") + accuracy + ' · ' + rows.length + '/30</span>';
+      };
+      return '<div class="expiry-stat"><small>' + Math.round(ms / 1000) + ' СЕК.</small><b>BUY / SELL</b>' +
+        lane("UP") + lane("DOWN") + '</div>';
     }).join("");
-    host.innerHTML = '<div class="terminal-metrics"><div>ЗАВЕРШЕНО <b>'+settled.length+'</b></div><div>ОБЩАЯ ТОЧНОСТЬ <b>'+accuracy+'</b></div><div>ПОБЕДЫ / ПОТЕРИ <b>'+wins+' / '+losses+'</b></div><div>НИЧЬИ / ОЖИДАЮТ <b>'+ties+' / '+pending+'</b></div></div>' +
-      '<p class="terminal-details">Допуск сигнала проверяется отдельно для каждого актива и выбранной экспирации: нужны 30 последних завершённых проверок и точность не ниже 85%. Общая точность и матрица ниже показывают последние 30 завершённых проверок по всем активам для каждой экспирации и служат только обзором, а не допуском конкретной пары. Пока индивидуальная статистика не набрана или порог не достигнут — WAIT. Прошлые результаты не гарантируют будущую точность.</p>' +
-      '<div class="expiry-matrix">'+horizonStats+'</div>' +
-      (recent.length ? recent.map(x => '<div class="market-row"><span class="asset">'+safe(x.symbol)+(x.otc?' · OTC':'')+'<small>'+x.direction+' · '+new Date(x.entryTime).toLocaleString()+' · '+Math.round(x.duration/1000)+' сек.</small></span><span class="price">'+priceFormat(x.entryPrice)+' → '+(x.exitPrice==null?'ожидание':priceFormat(x.exitPrice))+'</span><span class="signal '+(x.result==='WIN'?'up':x.result==='LOSS'?'down':'wait')+'">'+x.result+'</span></div>').join('') : '<div class="empty-state">Пока нет записей. Сигналы будут записываться автоматически после подтверждения.</div>');
+    const metric = (label, stats) => '<div>' + label + '<b>' + stats.label + '</b><small>' +
+      stats.wins + ' / ' + stats.losses + ' · ' + stats.samples + '/30</small></div>';
+    host.innerHTML = '<div class="terminal-metrics">' +
+      '<div>ЗАВЕРШЕНО <b>' + settled.length + '</b></div>' +
+      metric("BUY · ТОЧНОСТЬ", buy) +
+      metric("SELL · ТОЧНОСТЬ", sell) +
+      '<div>НИЧЬИ / ОЖИДАЮТ <b>' + ties + ' / ' + pending + '</b></div></div>' +
+      '<p class="terminal-details">Допуск BUY и SELL считается независимо: для конкретного актива, направления и выбранной экспирации нужны 30 последних завершённых проверок с точностью не ниже 85%. Ничьи не входят в расчёт точности. Матрица ниже показывает BUY и SELL отдельно по каждой экспирации, суммарно по активам; это обзор, а не допуск отдельного инструмента. Если выборка меньше 30 или порог не достигнут, система показывает WAIT. Прошлые результаты не гарантируют будущую точность.</p>' +
+      '<div class="expiry-matrix">' + horizonStats + '</div>' +
+      (recent.length ? recent.map(x => '<div class="market-row"><span class="asset">' + safe(x.symbol) + (x.otc ? ' · OTC' : '') +
+        '<small>' + (x.direction === "UP" ? "BUY" : "SELL") + ' · ' + new Date(x.entryTime).toLocaleString() +
+        ' · ' + Math.round(x.duration / 1000) + ' сек.</small></span><span class="price">' + priceFormat(x.entryPrice) +
+        ' → ' + (x.exitPrice == null ? 'ожидание' : priceFormat(x.exitPrice)) + '</span><span class="signal ' +
+        (x.result === 'WIN' ? 'up' : x.result === 'LOSS' ? 'down' : 'wait') + '">' + x.result + '</span></div>').join('') :
+        '<div class="empty-state">Пока нет записей. Сигналы будут записываться автоматически после подтверждения.</div>');
   }
   function processJournalTick(tick) {
     const key = keyOf(tick.symbol, tick.otc);
@@ -512,15 +535,15 @@
     el.innerHTML=visibleSignals.map(s=>{
       const active=s.symbol===selected.symbol && s.otc===selected.otc;
       const key=keyOf(s.symbol,s.otc);
-      const stats=accuracyStats(key,duration);
-      const qualified=s.fresh && (s.direction==="UP"||s.direction==="DOWN") &&
-        stats.samples>=MIN_ACCURACY_SAMPLES && stats.accuracy>=MIN_SIGNAL_ACCURACY;
+      const hasDirection=s.direction==="UP"||s.direction==="DOWN";
+      const stats=hasDirection?accuracyStats(key,duration,s.direction):null;
+      const qualified=s.fresh && hasDirection && signalPassesAccuracyGate(key,duration,s.direction);
       const shownDirection=qualified?s.direction:"WAIT";
       const direction=shownDirection==="UP"?"up":shownDirection==="DOWN"?"down":"wait";
       const feedNote = !s.fresh ? (!s.otc && forexMarketClosed() && !s.count ? "FOREX · рынок закрыт" : (s.count ? "STALE · нет свежих тиков" : "NO LIVE DATA")) :
         (qualified ? "ПРОВЕРЕНО "+stats.accuracy.toFixed(1)+"% · "+stats.samples+" сделок" :
-          (s.direction==="WAIT" ? "СБОР СТАТИСТИКИ "+stats.samples+"/"+MIN_ACCURACY_SAMPLES+" · "+(stats.samples?stats.accuracy.toFixed(1)+"%":"нет результатов") :
-            "ФИЛЬТР 85% · "+stats.samples+"/"+MIN_ACCURACY_SAMPLES+" · "+(stats.samples?stats.accuracy.toFixed(1)+"%":"нет статистики")));
+          (hasDirection ? "ФИЛЬТР 85% · "+stats.samples+"/30 · "+stats.accuracy.toFixed(1)+"%" :
+            "ОЖИДАНИЕ ПОДТВЕРЖДЕНИЯ"));
       return '<button class="market-row '+(active?"selected":"")+'" data-symbol="'+safe(s.symbol)+'" data-otc="'+s.otc+'"><span class="asset">'+safe(s.symbol)+(s.otc?" · OTC":"")+'<small>'+feedNote+' · '+(s.rsi==null?"RSI —":"RSI "+s.rsi.toFixed(1))+'</small></span><span class="price">'+(s.price==null?"—":priceFormat(s.price))+'</span><span class="signal '+direction+'">'+shownDirection+' '+(qualified?s.voteStrength+"/100":"—")+'</span></button>';
     }).join("") || '<div class="empty-state"><b>Ничего не найдено</b><p>Измени поисковый запрос или фильтр рынка.</p></div>';
     const up=signals.filter(s=>s.direction==="UP"&&s.fresh&&signalPassesAccuracyGate(keyOf(s.symbol,s.otc),duration,s.direction)).length;
