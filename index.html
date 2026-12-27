@@ -40,6 +40,7 @@
 
     <section class="terminal-panel panel" id="terminalPanel">
       <div class="panel-head"><div><div class="eyebrow">BINARIUM AI · SIGNAL TERMINAL</div><h2>Торговая сигнальная панель</h2></div><span class="tag" id="panelLiveState">ОЖИДАНИЕ ДАННЫХ</span></div>
+      <div class="reference-feed-panel"><div class="reference-feed-heading"><b>СПРАВОЧНЫЕ КОТИРОВКИ</b><span id="referenceFeedState">ПОДКЛЮЧЕНИЕ…</span></div><div id="referenceQuotes" class="reference-quote-grid"><span class="reference-quote-empty">Загрузка внешних рыночных цен…</span></div><div class="reference-feed-note">Внешний источник · не официальные котировки Binarium · не использовать для входа в сделки</div></div>
       <div class="terminal-controls">
         <label>АКТИВ<select id="terminalAsset"><option value="USD/JPY|true">USD/JPY · OTC</option><option value="USD/CAD|true">USD/CAD · OTC</option><option value="EUR/USD|true">EUR/USD · OTC</option><option value="GBP/USD|true">GBP/USD · OTC</option><option value="EUR/JPY|true">EUR/JPY · OTC</option><option value="AUD/USD|true">AUD/USD · OTC</option><option value="GBP/JPY|true">GBP/JPY · OTC</option><option value="EUR/GBP|true">EUR/GBP · OTC</option><option value="USD/CHF|true">USD/CHF · OTC</option><option value="NZD/USD|true">NZD/USD · OTC</option><option value="USD/JPY|false">USD/JPY · Forex</option><option value="USD/CAD|false">USD/CAD · Forex</option><option value="EUR/USD|false">EUR/USD · Forex</option><option value="GBP/USD|false">GBP/USD · Forex</option><option value="EUR/JPY|false">EUR/JPY · Forex</option><option value="AUD/USD|false">AUD/USD · Forex</option><option value="GBP/JPY|false">GBP/JPY · Forex</option><option value="EUR/GBP|false">EUR/GBP · Forex</option><option value="USD/CHF|false">USD/CHF · Forex</option><option value="NZD/USD|false">NZD/USD · Forex</option></select></label>
         <label>ЭКСПИРАЦИЯ<select id="terminalExpiry"><option value="5s">5 секунд</option><option value="10s">10 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="45s">45 секунд</option><option value="1m" selected>1 минута</option><option value="5m">5 минут</option></select></label>
@@ -58,7 +59,8 @@
   </main>
   <script src="signal-journal-core.js?v=20261227-signaljournal3"></script>
   <script src="app.js?v=binarium1"></script>
-  <script src="market-feed.js?v=binarium1"></script>
+  <script src="market-feed.js?v=referencefeed1"></script>
+  <script src="reference-quotes.js?v=referencefeed1"></script>
   <script src="telegram-miniapp.js?v=binarium1"></script>
   <script src="trade-terminal-ui.js?v=binarium1"></script>
   <script>
