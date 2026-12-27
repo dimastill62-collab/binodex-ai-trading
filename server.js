@@ -42,11 +42,14 @@ const marketHistory = new Map();
 const MAX_HISTORY_PER_MARKET = 2500;
 // Keep the most recently requested market set across browser tab disconnects.
 // Start with a baseline market basket so the upstream feed is warm before any browser connects.
-const DEFAULT_SYMBOLS = ["USD/JPY","USD/CAD","USD/CHF","USD/EUR","USD/GBP","USD/AUD","USD/NZD","EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","EUR/AUD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/CAD","GBP/AUD","GBP/NZD","JPY/CHF","JPY/CAD","JPY/AUD","JPY/NZD","CHF/CAD","CHF/AUD","CHF/NZD","CAD/AUD","CAD/NZD","AUD/NZD"];
+// Candidate catalogue collected from BinoDex-facing market pages. These are subscription probes, not confirmation of broker availability.
+const DEFAULT_SYMBOLS = ["EUR/USD","GBP/USD","AUD/USD","NZD/USD","USD/JPY","USD/CHF","USD/CAD","EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","EUR/AUD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/CAD","GBP/AUD","GBP/NZD","AUD/JPY","AUD/CHF","AUD/CAD","AUD/NZD","CAD/JPY","CAD/CHF","NZD/JPY","NZD/CHF","NZD/CAD","CHF/JPY","USD/SGD","USD/THB","USD/TRY","USD/ZAR","USD/MXN"];
 const DEFAULT_OTC_SYMBOLS = [...DEFAULT_SYMBOLS];
+const DEFAULT_OTHER_ASSETS = ["BTC","ETH","SOL","BNB","XRP","ZEC","DOGE","ADA","HYPE","LINK","TON","AVAX","SUI","NEAR","INJ","AIGENSYN","LTC","PIEVERSE","PLAY","SAGA","SKYAI","DOT","KITE","TRUTH","SAHARA","XLM","PUMP","AAVE","ENA","PAXG","TAO","TIA","FIL","TRX","WLD","UNI","ONDO","VVV","B","SIREN","UB","Q","1000PEPE","1000SHIB","NVDA","AAPL","GOOGL","TSLA","MSFT","AMZN","META","PLTR","MSTR","AMD","AVGO","TSM","CRCL","INTC","MU","EWJ","HOOD","BABA","EWY","QCOM","COIN","QQQ","SPY","XAU","XAG","COPPER","XPT","CL","NATGAS","BZ","XPD","SPX","NDX","DJI","COMP","RUT","SOX","OEX","DJT","DJU"];
 let retainedSubscriptions = [
   ...DEFAULT_SYMBOLS.map(symbol => ({ symbol, interval: "5s", otc: false })),
-  ...DEFAULT_OTC_SYMBOLS.map(symbol => ({ symbol, interval: "5s", otc: true }))
+  ...DEFAULT_OTC_SYMBOLS.map(symbol => ({ symbol, interval: "5s", otc: true })),
+  ...DEFAULT_OTHER_ASSETS.map(symbol => ({ symbol, interval: "5s", otc: true }))
 ];
 let upstream = null;
 let upstreamState = "disconnected";
@@ -493,7 +496,7 @@ wss.on("connection", (client, request) => {
     }
 
     if (message.type === "subscribe_many") {
-      const requested = Array.isArray(message.subscriptions) ? message.subscriptions.slice(0, 100) : [];
+      const requested = Array.isArray(message.subscriptions) ? message.subscriptions.slice(0, 250) : [];
       const list = requested.map(validSubscription).filter(Boolean);
       if (!list.length) {
         sendJson(client, { type: "error", code: "INVALID_SUBSCRIPTION", message: "No valid market subscriptions supplied." });
