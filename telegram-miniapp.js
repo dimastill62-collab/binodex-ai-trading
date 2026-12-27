@@ -59,7 +59,7 @@
     // The Mini App is a static site. Its fallback serves index.html with HTTP 200
     // for unknown /api routes, so never probe window.location.origin here.
     // Authenticate against the dedicated Node backend directly.
-    const origins = ["https://binodex-ai-trading-server.onrender.com"];
+    const origins = ["https://binodex-ai-market-terminal.onrender.com"];
     let lastError = null;
     for (const origin of origins) {
       try {
