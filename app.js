@@ -61,7 +61,9 @@
     scheduleMarketScan();
     processJournalTick(tick);
     const confirmed = stableSignals.get(k);
-    if (confirmed && (confirmed.direction === "UP" || confirmed.direction === "DOWN") && confirmed.confirmedAt) {
+    if (confirmed && (confirmed.direction === "UP" || confirmed.direction === "DOWN") &&
+        confirmed.confirmedAt && confirmed.lastEmittedAt !== confirmed.confirmedAt) {
+      confirmed.lastEmittedAt = confirmed.confirmedAt;
       const requestedAt = Date.now();
       window.dispatchEvent(new CustomEvent("binodex:signal", { detail: {
         symbol: tick.symbol, otc: tick.otc, direction: confirmed.direction,
