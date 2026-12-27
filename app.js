@@ -47,9 +47,10 @@
     const list = feeds.get(k) || [];
     const previous = list[list.length - 1];
     if (previous && tick.time < previous.time) return;
+    const isNewObservation = !previous || tick.time > previous.time;
     if (previous && tick.time === previous.time) {
-      // Upstream timestamps can have one-second precision. Update that observation
-      // instead of counting repeated frames as independent market evidence.
+      // Upstream timestamps can have one-second precision. Replace the latest
+      // price snapshot, but never count same-timestamp frames as new test samples.
       if (previous.price === tick.price) return;
       list[list.length - 1] = tick;
     } else {
@@ -59,7 +60,7 @@
     }
     lastTickAt = Date.now();
     scheduleMarketScan();
-    processJournalTick(tick);
+    if (isNewObservation) processJournalTick(tick);
     const confirmed = stableSignals.get(k);
     if (confirmed && (confirmed.direction === "UP" || confirmed.direction === "DOWN") &&
         confirmed.confirmedAt && confirmed.lastEmittedAt !== confirmed.confirmedAt &&
