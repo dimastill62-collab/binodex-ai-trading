@@ -71,10 +71,10 @@
       const value = profile.querySelector("#profileExpiryValue");
       if (expiry && value) value.textContent = expiry.options[expiry.selectedIndex]?.text || "—";
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "smooth" });\n    if (view === "terminal") requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
   }
 
-  nav.addEventListener("click", event => {
+  scanner.addEventListener("click", event => {\n    if (event.target.closest("[data-symbol]")) {\n      show("terminal");\n      setInnerTab("chart");\n      requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));\n    }\n  });\n\n  nav.addEventListener("click", event => {
     const button = event.target.closest("button[data-view]");
     if (button) show(button.dataset.view);
   });
