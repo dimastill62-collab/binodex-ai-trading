@@ -154,13 +154,28 @@ if (TOKEN) {
     { command: "signal", description: "Открыть панель сигналов" },
     { command: "help", description: "Помощь" }
   ] }).catch(error => console.error("[TELEGRAM] command menu setup failed:", error.message));
-  telegram("setWebhook", {
-    url: APP_URL.replace(/\/$/, "") + "/api/telegram/webhook",
-    secret_token: WEBHOOK_SECRET,
-    allowed_updates: ["message"],
-    drop_pending_updates: false
-  }).then(() => console.log("[TELEGRAM] webhook registered"))
-    .catch(error => console.error("[TELEGRAM] webhook registration failed:", error.message));
+  const registerWebhook = async (attempt = 0) => {
+    try {
+      await telegram("setWebhook", {
+        url: APP_URL.replace(/\/$/, "") + "/api/telegram/webhook",
+        secret_token: WEBHOOK_SECRET,
+        allowed_updates: ["message"],
+        drop_pending_updates: false
+      });
+      console.log("[TELEGRAM] webhook registered");
+    } catch (error) {
+      // Telegram may briefly rate-limit repeated setWebhook calls during rolling deploys.
+      const retryAfter = Number(error.message.match(/retry after (\d+)/i)?.[1] || 0);
+      if (retryAfter > 0 && attempt < 4) {
+        const delay = Math.max(1000, retryAfter * 1000);
+        console.warn("[TELEGRAM] webhook rate-limited; retrying in", delay, "ms");
+        setTimeout(() => { void registerWebhook(attempt + 1); }, delay).unref?.();
+        return;
+      }
+      console.error("[TELEGRAM] webhook registration failed:", error.message);
+    }
+  };
+  void registerWebhook();
 } else {
   console.warn("[TELEGRAM] TELEGRAM_BOT_TOKEN is not set; webhook is disabled.");
 }
