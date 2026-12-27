@@ -1,7 +1,7 @@
 {
-  "name": "Pocket Option Signals",
-  "short_name": "Pocket Option",
-  "description": "Pocket Option AI market analysis and signals. Read-only, no trade execution.",
+  "name": "Binarium Signals",
+  "short_name": "Binarium",
+  "description": "Binarium AI market analysis and signals. Read-only, no trade execution.",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
