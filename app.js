@@ -340,19 +340,17 @@
     };
   }
 
-  // Forward-test journal: entries are recorded at the first confirmed signal
-  // and settled only on a later live tick at/after the chosen expiry.
+  // Forward-test journal: each expiry runs its own non-overlapping live test window.
+  // A new sample starts only after the prior sample for that expiry has settled.
   const JOURNAL_KEY = "binodex_signal_forward_journal_v1";
   const JOURNAL_MAX_ROWS = 5000;
   const MIN_ACCURACY_SAMPLES = 30;
   const MIN_SIGNAL_ACCURACY = 85;
   let journal = [];
-  const journalLastDirection = new Map();
   try {
     const saved = JSON.parse(localStorage.getItem(JOURNAL_KEY) || "[]");
     if (Array.isArray(saved)) journal = saved.filter(x => x && typeof x === "object").slice(-JOURNAL_MAX_ROWS);
   } catch { journal = []; }
-  for (const item of journal) journalLastDirection.set(item.key, item.direction);
   function saveJournal() {
     try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal.slice(-JOURNAL_MAX_ROWS))); } catch {}
   }
@@ -395,6 +393,9 @@
   function processJournalTick(tick) {
     const key = keyOf(tick.symbol, tick.otc);
     let changed = false;
+    const durations = [5000,10000,15000,30000,45000,60000,300000];
+
+    // Settle each completed horizon against the first live quote at/after expiry.
     for (const item of journal) {
       if (item.key !== key || item.result !== "PENDING" || tick.time < item.entryTime + item.duration) continue;
       item.exitPrice = tick.price;
@@ -403,15 +404,28 @@
       item.result = Math.abs(delta) < 1e-12 ? "TIE" : ((item.direction === "UP" && delta > 0) || (item.direction === "DOWN" && delta < 0) ? "WIN" : "LOSS");
       changed = true;
     }
-    const state = stableSignals.get(key);
-    const direction = state?.direction || "WAIT";
-    const previous = journalLastDirection.get(key) || "WAIT";
-    // A temporary WAIT must not allow the same direction to be journaled again.
-    if (direction !== "WAIT" && direction !== previous) {
-      for (const duration of [5000,10000,15000,30000,45000,60000,300000]) journal.push({ key, symbol:tick.symbol, otc:tick.otc, direction, entryPrice:tick.price, entryTime:tick.time, duration, result:"PENDING", exitPrice:null, exitTime:null });
-      journalLastDirection.set(key, direction);
-      changed = true;
+
+    // Keep collecting while a direction remains confirmed. Each expiry has its
+    // own lane: it can start a fresh sample only after its previous one settles.
+    // This creates non-overlapping observations instead of counting the same
+    // entry repeatedly, and lets the 5s/10s lanes build evidence much faster.
+    const direction = stableSignals.get(key)?.direction || "WAIT";
+    if (direction === "UP" || direction === "DOWN") {
+      for (const duration of durations) {
+        const pending = journal.some(item => item.key === key && item.duration === duration && item.result === "PENDING");
+        const latest = journal.reduce((time, item) =>
+          item.key === key && item.duration === duration ? Math.max(time, Number(item.entryTime) || 0) : time, 0);
+        if (!pending && tick.time > latest) {
+          journal.push({
+            key, symbol: tick.symbol, otc: tick.otc, direction,
+            entryPrice: tick.price, entryTime: tick.time, duration,
+            result: "PENDING", exitPrice: null, exitTime: null
+          });
+          changed = true;
+        }
+      }
     }
+
     if (journal.length > JOURNAL_MAX_ROWS) journal = journal.slice(-JOURNAL_MAX_ROWS);
     if (changed) saveJournal();
   }
