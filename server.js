@@ -10,7 +10,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const UPSTREAM_URL = process.env.BINODEX_MARKET_WS_URL ||
   "wss://api-coins.binodex.app/market/?EIO=4&transport=websocket";
 const ALLOWED_INTERVALS = new Set(["5s", "10s", "15s", "30s", "45s", "1m", "5m", "15m", "30m", "1h"]);
-const SYMBOL_PATTERN = /^[A-Z0-9._-]{3,24}\/?[A-Z0-9._-]{0,12}(-OTC)?$/;
+const SYMBOL_PATTERN = /^[A-Z0-9._-]{1,24}(?:\/[A-Z0-9._-]{1,12})?(-OTC)?$/;
 
 const app = express();
 app.disable("x-powered-by");
