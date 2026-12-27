@@ -244,15 +244,15 @@
     const strength=direction==="WAIT"?0:Math.round(Math.max(buy,sell)/26*100);
     return {direction,buy,sell,votes:Math.max(buy,sell),voteStrength:strength,reason,rsi:r,atr,mean,sd,roc:roc10,e9,e21,prices:p,indicators,groups,upGroups,downGroups};
   }
-  // Balanced signal cadence: modestly faster confirmation, while retaining
-  // a hold period and multi-tick reversal confirmation to prevent rapid flips.
+  // Balanced signal cadence: 3 initial / 4 reversal confirmations, 10s hold,
+  // 8 neutral ticks and 20s cooldown. The independent 85% forward-test gate remains mandatory.
   // The separate 85% forward-test gate remains mandatory before publishing BUY/SELL.
   const stableSignals = new Map();
-  const SIGNAL_MIN_HOLD_MS = 15000;
-  const SIGNAL_INITIAL_CONFIRMATIONS = 4;
-  const SIGNAL_SWITCH_CONFIRMATIONS = 5;
-  const SIGNAL_NEUTRAL_EXPIRY = 12;
-  const SIGNAL_REARM_COOLDOWN_MS = 30000;
+  const SIGNAL_MIN_HOLD_MS = 10000;
+  const SIGNAL_INITIAL_CONFIRMATIONS = 3;
+  const SIGNAL_SWITCH_CONFIRMATIONS = 4;
+  const SIGNAL_NEUTRAL_EXPIRY = 8;
+  const SIGNAL_REARM_COOLDOWN_MS = 20000;
   function analyzeStable(key, list) {
     const raw = analyze(list);
     const last = list && list[list.length - 1];
@@ -261,7 +261,7 @@
       lastTick: "", candidate: "WAIT", streak: 0, neutralStreak: 0,
       direction: "WAIT", lastConfirmedDirection: "WAIT", strength: 0,
       confirmedAt: 0, lastChangeAt: 0,
-      reason: "Нужно 4 последовательных подтверждения"
+      reason: "Нужно 3 последовательных подтверждения"
     };
     if (!Number.isFinite(state.confirmedAt)) state.confirmedAt = 0;
     if (!Number.isFinite(state.lastChangeAt)) state.lastChangeAt = state.confirmedAt || 0;
@@ -302,7 +302,7 @@
         if (!isFirstSignal && !holdElapsed) {
           state.candidate = raw.direction;
           state.streak = 0;
-          state.reason = "Защита от смены сигнала: минимум 15 секунд удержания";
+          state.reason = "Защита от смены сигнала: минимум 10 секунд удержания";
         } else {
           if (raw.direction === state.candidate) state.streak += 1;
           else { state.candidate = raw.direction; state.streak = 1; }
