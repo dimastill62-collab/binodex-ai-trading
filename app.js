@@ -594,7 +594,10 @@
   });
   function renderSentiment() {
     const el=$("sentimentOverview"); if(!el)return;
-    const ready=signals.filter(x=>x.count>=55&&x.fresh);
+    const duration=expiryDuration();
+    const ready=signals.filter(x=>x.count>=55&&x.fresh&&
+      (x.direction==="UP"||x.direction==="DOWN")&&
+      signalPassesAccuracyGate(keyOf(x.symbol,x.otc),duration));
     const up=ready.filter(x=>x.direction==="UP").length,down=ready.filter(x=>x.direction==="DOWN").length,wait=signals.length-ready.length;
     const mood=ready.length?(up>down?"BULLISH":down>up?"BEARISH":"NEUTRAL"):"WAITING FOR DATA";
     el.innerHTML='<div class="sentiment-tile"><b>'+mood+'</b><small>Только инструменты с достаточной историей</small></div><div class="sentiment-tile"><b>'+up+' / '+down+'</b><small>UP / DOWN сигналов</small></div><div class="sentiment-tile"><b>'+wait+'</b><small>Инструментов без достаточной истории</small></div>';
@@ -782,13 +785,17 @@
     const last = list[list.length - 1];
     const fresh = !!last && Date.now() - last.time <= Math.max(15000, intervalMs() * 2);
     const expected = direction === "UP" ? "BUY" : "SELL";
-    const matches = fresh && analysis.direction === direction;
+    const stats = accuracyStats(currentKey(), expiryDuration());
+    const qualified = signalPassesAccuracyGate(currentKey(), expiryDuration());
+    const matches = fresh && analysis.direction === direction && qualified;
     if (status) {
       status.textContent = !fresh
         ? "Нет свежих котировок. Направление не подтверждено."
         : matches
-          ? expected + " подтверждён анализом · " + analysis.voteStrength + "/100 · условная сумма $" + amount
-          : "Анализ не подтвердил " + expected + ". Результат: " + (analysis.direction === "WAIT" ? "WAIT" : analysis.direction === "UP" ? "BUY" : "SELL") + ".";
+          ? expected + " прошёл фильтр последних 30 проверок · " + stats.accuracy.toFixed(1) + "% · условная сумма $" + amount
+          : !qualified
+            ? "BUY/SELL скрыт фильтром качества: " + stats.samples + "/30 проверок, точность " + stats.accuracy.toFixed(1) + "% (нужно ≥85%)."
+            : "Анализ не подтвердил " + expected + ". Результат: " + (analysis.direction === "WAIT" ? "WAIT" : analysis.direction === "UP" ? "BUY" : "SELL") + "."; 
     }
     const signalButton = $("getSignalBtn");
     if (signalButton) signalButton.click();
