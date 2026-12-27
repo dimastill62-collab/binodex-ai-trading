@@ -135,7 +135,10 @@ function sendJson(socket, payload) {
 function status() {
   return {
     type: "status",
-    source: "binarium-market-ws",
+    source: UPSTREAM_URL ? "binarium-market-ws" : "external-reference-feed",
+    referenceFeedState,
+    referenceLastUpdateAt,
+    referenceSource: "Yahoo Finance · unofficial reference only",
     state: upstreamState,
     connectedClients: clients.size,
     activeSubscriptions: subscriptions.size,
@@ -319,6 +322,51 @@ function connectUpstream() {
     scheduleReconnect();
   });
 }
+
+
+ // External reference prices only; these are not Binarium/Leverate or OTC quotes.
+const REFERENCE_MARKETS = [["EUR/USD","EURUSD=X"],["GBP/USD","GBPUSD=X"],["USD/JPY","JPY=X"],["USD/CHF","CHF=X"],["USD/CAD","CAD=X"],["AUD/USD","AUDUSD=X"],["NZD/USD","NZDUSD=X"],["EUR/GBP","EURGBP=X"],["BTC","BTC-USD"],["ETH","ETH-USD"]];
+let referenceFeedState = "starting";
+let referenceLastUpdateAt = null;
+let referenceLastError = null;
+let referencePollBusy = false;
+async function pollReferenceQuotes() {
+  if (referencePollBusy) return;
+  referencePollBusy = true;
+  try {
+    const results = await Promise.allSettled(REFERENCE_MARKETS.map(async ([symbol, yahooSymbol]) => {
+      const url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yahooSymbol) + "?range=1d&interval=1m";
+      const response = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; BinariumAI-ReferenceFeed/1.0)", "Accept": "application/json" }, signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error("Yahoo HTTP " + response.status);
+      const body = await response.json();
+      const meta = body?.chart?.result?.[0]?.meta;
+      const price = Number(meta?.regularMarketPrice), timestamp = Number(meta?.regularMarketTime);
+      if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(timestamp)) throw new Error("No usable quote for " + symbol);
+      return { symbol, price, timestamp, source: "Yahoo Finance (unofficial reference)", otc: false };
+    }));
+    let received = 0;
+    for (const result of results) {
+      if (result.status !== "fulfilled") continue;
+      const tick = result.value;
+      rememberMarketEvent(tick);
+      broadcast({ type: "upstream-event", namespace: "/reference", event: ["reference-tick", tick], receivedAt: Date.now(), source: tick.source });
+      received += 1;
+    }
+    referenceFeedState = received ? "connected" : "unavailable";
+    referenceLastUpdateAt = received ? Date.now() : referenceLastUpdateAt;
+    referenceLastError = received ? null : "No usable reference quotes returned.";
+    if (!UPSTREAM_URL) upstreamState = received ? "external-reference" : "source-not-configured";
+    broadcast({ ...status(), message: received ? "External reference prices received; not official Binarium quotes." : referenceLastError });
+  } catch (error) {
+    referenceFeedState = "error";
+    referenceLastError = error.message;
+    if (!UPSTREAM_URL) upstreamState = "source-not-configured";
+    broadcast({ ...status(), message: error.message });
+  } finally { referencePollBusy = false; }
+}
+const referencePollTimer = setInterval(() => { void pollReferenceQuotes(); }, 30000);
+referencePollTimer.unref();
+setTimeout(() => { void pollReferenceQuotes(); }, 1500).unref();
 
 function rememberMarketEvent(event) {
   let value = Array.isArray(event) ? event[1] : event;
@@ -618,6 +666,7 @@ process.on("SIGTERM", () => {
   clearInterval(browserHeartbeat);
   clearInterval(upstreamWatchdog);
   clearInterval(marketHistoryCleanup);
+  clearInterval(referencePollTimer);
   manuallyClosing = true;
   clearTimeout(reconnectTimer);
   if (upstream) upstream.close();
