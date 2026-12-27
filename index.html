@@ -60,7 +60,33 @@
   <script src="signal-journal-core.js?v=20261227-signaljournal3"></script>
   <script src="app.js?v=binarium1"></script>
   <script src="market-feed.js?v=referencefeed1"></script>
-  <script src="reference-quotes.js?v=referencefeed1"></script>
+  <script>
+    (() => {
+      const rows = new Map();
+      const host = document.getElementById("referenceQuotes");
+      const state = document.getElementById("referenceFeedState");
+      const fmt = (symbol, price) => price.toFixed(symbol.includes("/") ? (price < 10 ? 5 : 3) : 2);
+      function render() {
+        if (!host) return;
+        const values = [...rows.values()].sort((a,b) => a.symbol.localeCompare(b.symbol));
+        host.innerHTML = values.length ? values.map(q => {
+          const age = Math.max(0, Date.now() - q.time);
+          const fresh = age < 180000;
+          return '<div class="reference-quote' + (fresh ? '' : ' stale') + '"><span>' + q.symbol + '</span><b>' + fmt(q.symbol,q.price) + '</b><small>' + (fresh ? 'ОБНОВЛЯЕТСЯ' : 'ЗАДЕРЖКА') + '</small></div>';
+        }).join("") : '<span class="reference-quote-empty">Ожидание данных внешнего источника…</span>';
+        if (state) state.textContent = values.length ? 'ПОЛУЧЕНО: ' + values.length : 'ОЖИДАНИЕ';
+      }
+      window.addEventListener("binarium:reference-tick", event => {
+        const envelope = event.detail || {};
+        const raw = Array.isArray(envelope.event) ? envelope.event[1] : envelope.event || envelope.data || {};
+        if (!raw || !raw.symbol || !Number.isFinite(Number(raw.price))) return;
+        const stamp = Number(raw.timestamp);
+        rows.set(String(raw.symbol), { symbol:String(raw.symbol), price:Number(raw.price), time:stamp < 1e12 ? stamp * 1000 : stamp });
+        render();
+      });
+      setInterval(render, 15000);
+    })();
+  </script>
   <script src="telegram-miniapp.js?v=binarium1"></script>
   <script src="trade-terminal-ui.js?v=binarium1"></script>
   <script>
