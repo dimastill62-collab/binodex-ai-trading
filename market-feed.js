@@ -159,15 +159,15 @@
       }
       if (data.type === "status") {
         setStatus(data.state || "unknown", "Источник: " + (data.source || "gateway") + " · состояние: " + (data.state || "unknown"));
-        window.dispatchEvent(new CustomEvent("binodex:feedstatus", { detail: data }));
+        window.dispatchEvent(new CustomEvent("binarium:feedstatus", { detail: data }));
       } else if (data.type === "upstream-history" && Array.isArray(data.events)) {
-        window.dispatchEvent(new CustomEvent("binodex:history", { detail: { events: data.events, symbol: data.symbol, otc: data.otc } }));
+        window.dispatchEvent(new CustomEvent("binarium:history", { detail: { events: data.events, symbol: data.symbol, otc: data.otc } }));
         setStatus("receiving", "История котировок загружена из серверного кэша.");
       } else if (data.type === "error") {
         setStatus("error", data.message || "Ошибка шлюза");
       } else if (data.type === "upstream-event" || data.type === "upstream-raw") {
         setStatus("receiving", "Получено событие upstream. Котировки передаются в терминал.");
-        if (data.type === "upstream-event") window.dispatchEvent(new CustomEvent("binodex:tick", { detail: data }));
+        if (data.type === "upstream-event") window.dispatchEvent(new CustomEvent("binarium:tick", { detail: data }));
       }
       log(data);
     });
