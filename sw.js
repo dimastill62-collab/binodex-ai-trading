@@ -1,14 +1,13 @@
-const CACHE="binarium-telegram-miniapp-signaljournal5";
-const VERSION="?v=binarium3";
+const CACHE="binarium-telegram-miniapp-signaljournal6";
 const CORE=[
   "./",
   "./index.html",
-  "./styles.css?v=binarium-video-terminal4",
-  "./signal-journal-core.js"+VERSION,
-  "./app.js"+VERSION,
-  "./market-feed.js"+VERSION,
-  "./telegram-miniapp.js"+VERSION,
-  "./trade-terminal-ui.js"+VERSION,
+  "./styles.css?v=binarium-video-terminal5",
+  "./signal-journal-core.js?v=20261227-signaljournal3",
+  "./app.js?v=binarium2",
+  "./market-feed.js?v=referencefeed2",
+  "./telegram-miniapp.js?v=binarium2",
+  "./trade-terminal-ui.js?v=binarium2",
   "./manifest.webmanifest",
   "./icon.svg"
 ];
