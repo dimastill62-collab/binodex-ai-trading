@@ -391,21 +391,22 @@
     const host = $("journalContent");
     if (!host) return;
     const settled = journal.filter(x => x.result === "WIN" || x.result === "LOSS");
-    const wins = settled.filter(x => x.result === "WIN").length;
-    const losses = settled.filter(x => x.result === "LOSS").length;
+    const recentSettled = settled.slice(-MIN_ACCURACY_SAMPLES);
+    const wins = recentSettled.filter(x => x.result === "WIN").length;
+    const losses = recentSettled.length - wins;
     const ties = journal.filter(x => x.result === "TIE").length;
     const pending = journal.filter(x => x.result === "PENDING").length;
-    const accuracy = wins + losses >= MIN_ACCURACY_SAMPLES ? (wins / (wins + losses) * 100).toFixed(1) + "%" : "Мало данных";
+    const accuracy = recentSettled.length >= MIN_ACCURACY_SAMPLES ? (wins / recentSettled.length * 100).toFixed(1) + "%" : "Мало данных";
     const recent = journal.slice(-12).reverse();
     const horizons=[5000,10000,15000,30000,45000,60000,300000];
     const horizonStats=horizons.map(ms=>{
-      const rows=journal.filter(x=>x.duration===ms&&(x.result==="WIN"||x.result==="LOSS"));
+      const rows=journal.filter(x=>x.duration===ms&&(x.result==="WIN"||x.result==="LOSS")).slice(-MIN_ACCURACY_SAMPLES);
       const w=rows.filter(x=>x.result==="WIN").length,l=rows.length-w;
       const pct=rows.length>=MIN_ACCURACY_SAMPLES?(w/rows.length*100).toFixed(1)+"%":"Недостаточно данных";
-      return '<div class="expiry-stat"><small>'+Math.round(ms/1000)+' СЕК.</small><b>'+pct+'</b><span>'+w+' / '+l+' · '+rows.length+'</span></div>';
+      return '<div class="expiry-stat"><small>'+Math.round(ms/1000)+' СЕК.</small><b>'+pct+'</b><span>'+w+' / '+l+' · '+rows.length+' последних</span></div>';
     }).join("");
     host.innerHTML = '<div class="terminal-metrics"><div>ЗАВЕРШЕНО <b>'+settled.length+'</b></div><div>ОБЩАЯ ТОЧНОСТЬ <b>'+accuracy+'</b></div><div>ПОБЕДЫ / ПОТЕРИ <b>'+wins+' / '+losses+'</b></div><div>НИЧЬИ / ОЖИДАЮТ <b>'+ties+' / '+pending+'</b></div></div>' +
-      '<p class="terminal-details">Фильтр допускает сигнал только если по этому активу и выбранной экспирации есть минимум 30 последних завершённых проверок по активу и экспирации, а точность на этом скользящем окне не ниже 85%. Старые результаты не маскируют ухудшение качества. Пока статистики нет или порог не достигнут — показывается WAIT. Результат теста по котировкам не гарантирует будущую точность.</p>' +
+      '<p class="terminal-details">Допуск сигнала проверяется отдельно для каждого актива и выбранной экспирации: нужны 30 последних завершённых проверок и точность не ниже 85%. Общая точность и матрица ниже показывают последние 30 завершённых проверок по всем активам для каждой экспирации и служат только обзором, а не допуском конкретной пары. Пока индивидуальная статистика не набрана или порог не достигнут — WAIT. Прошлые результаты не гарантируют будущую точность.</p>' +
       '<div class="expiry-matrix">'+horizonStats+'</div>' +
       (recent.length ? recent.map(x => '<div class="market-row"><span class="asset">'+safe(x.symbol)+(x.otc?' · OTC':'')+'<small>'+x.direction+' · '+new Date(x.entryTime).toLocaleString()+' · '+Math.round(x.duration/1000)+' сек.</small></span><span class="price">'+priceFormat(x.entryPrice)+' → '+(x.exitPrice==null?'ожидание':priceFormat(x.exitPrice))+'</span><span class="signal '+(x.result==='WIN'?'up':x.result==='LOSS'?'down':'wait')+'">'+x.result+'</span></div>').join('') : '<div class="empty-state">Пока нет записей. Сигналы будут записываться автоматически после подтверждения.</div>');
   }
