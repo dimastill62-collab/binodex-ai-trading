@@ -524,7 +524,7 @@
       return '<button class="market-row '+(active?"selected":"")+'" data-symbol="'+safe(s.symbol)+'" data-otc="'+s.otc+'"><span class="asset">'+safe(s.symbol)+(s.otc?" · OTC":"")+'<small>'+feedNote+' · '+(s.rsi==null?"RSI —":"RSI "+s.rsi.toFixed(1))+'</small></span><span class="price">'+(s.price==null?"—":priceFormat(s.price))+'</span><span class="signal '+direction+'">'+shownDirection+' '+(qualified?s.voteStrength+"/100":"—")+'</span></button>';
     }).join("") || '<div class="empty-state"><b>Ничего не найдено</b><p>Измени поисковый запрос или фильтр рынка.</p></div>';
     const up=signals.filter(s=>s.direction==="UP"&&s.fresh&&signalPassesAccuracyGate(keyOf(s.symbol,s.otc),duration,s.direction)).length;
-    const down=signals.filter(s=>s.direction==="DOWN"&&s.fresh&&signalPassesAccuracyGate(keyOf(s.symbol,s.otc),duration)).length;
+    const down=signals.filter(s=>s.direction==="DOWN"&&s.fresh&&signalPassesAccuracyGate(keyOf(s.symbol,s.otc),duration,s.direction)).length;
     const wait=signals.length-up-down;
     if($("signalCountUp"))$("signalCountUp").textContent=String(up);
     if($("signalCountDown"))$("signalCountDown").textContent=String(down);
@@ -601,7 +601,7 @@
     const duration=expiryDuration();
     const ready=signals.filter(x=>x.count>=55&&x.fresh&&
       (x.direction==="UP"||x.direction==="DOWN")&&
-      signalPassesAccuracyGate(keyOf(x.symbol,x.otc),duration));
+      signalPassesAccuracyGate(keyOf(x.symbol,x.otc),duration,x.direction));
     const up=ready.filter(x=>x.direction==="UP").length,down=ready.filter(x=>x.direction==="DOWN").length,wait=signals.length-ready.length;
     const mood=ready.length?(up>down?"BULLISH":down>up?"BEARISH":"NEUTRAL"):"WAITING FOR DATA";
     el.innerHTML='<div class="sentiment-tile"><b>'+mood+'</b><small>Только инструменты с достаточной историей</small></div><div class="sentiment-tile"><b>'+up+' / '+down+'</b><small>UP / DOWN сигналов</small></div><div class="sentiment-tile"><b>'+wait+'</b><small>Инструментов без достаточной истории</small></div>';
