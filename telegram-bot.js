@@ -58,24 +58,25 @@ async function handleUpdate(update) {
   if (!message?.chat?.id || typeof message.text !== "string") return;
   const chatId = message.chat.id;
   const text = message.text.trim();
-  const command = text.split(/\\s+/, 1)[0].split("@")[0].toLowerCase();
+  const command = text.split(/\s+/, 1)[0].split("@")[0].toLowerCase();
 
   if (command === "/start") {
     return send(chatId,
-      "❄️ <b>BinoDex AI Signals</b>\\n\\n" +
-      "Привет! Я бот рыночного терминала BinoDex. Здесь можно проверить состояние потока котировок и открыть Mini App.\\n\\n" +
+      "❄️ <b>BinoDex AI Signals</b>\n\n" +
+      "Привет! Я бот рыночного терминала BinoDex. Здесь можно проверить состояние потока котировок и открыть Mini App.\n\n" +
       "Важно: бот показывает аналитику, не открывает сделки и не обещает гарантированную точность.",
       { reply_markup: { inline_keyboard: [[{ text: "Открыть BinoDex Terminal", web_app: { url: APP_URL } }]] } }
     );
   }
   if (command === "/help") {
     return send(chatId,
-      "<b>Команды BinoDex</b>\\n" +
-      "/start — главное меню\\n" +
-      "/terminal — открыть торговый терминал\\n" +
-      "/status — состояние подключения к котировкам\\n" +
-      "/markets — список реально наблюдаемых активов\\n" +
-      "/signal — открыть панель ручного анализа\\n\\n" +
+      "<b>Команды BinoDex</b>\n" +
+      "/start — главное меню\n" +
+      "/terminal — открыть торговый терминал\n" +
+      "/status — состояние подключения к котировкам\n" +
+      "/markets — список реально наблюдаемых активов\n" +
+      "/signal — открыть панель ручного анализа\n" +
+      "/help — помощь\n\n" +
       "Сигналы не являются гарантией результата. Автоматической торговли нет."
     );
   }
@@ -89,11 +90,11 @@ async function handleUpdate(update) {
       const status = await getMarketStatus();
       const age = status.tickAgeMs == null ? "нет тиков" : Math.round(status.tickAgeMs / 1000) + " сек. назад";
       return send(chatId,
-        "<b>Состояние BinoDex</b>\\n" +
-        "WebSocket: <b>" + escapeHtml(status.state || "unknown") + "</b>\\n" +
-        "Получено событий: <b>" + Number(status.tickFrameCount || 0) + "</b>\\n" +
-        "Наблюдаемых рынков: <b>" + Number(status.observedMarkets || 0) + "</b>\\n" +
-        "Последний тик: <b>" + escapeHtml(age) + "</b>\\n" +
+        "<b>Состояние BinoDex</b>\n" +
+        "WebSocket: <b>" + escapeHtml(status.state || "unknown") + "</b>\n" +
+        "Получено событий: <b>" + Number(status.tickFrameCount || 0) + "</b>\n" +
+        "Наблюдаемых рынков: <b>" + Number(status.observedMarkets || 0) + "</b>\n" +
+        "Последний тик: <b>" + escapeHtml(age) + "</b>\n" +
         "Режим: только чтение; ордера отключены."
       );
     } catch (error) {
@@ -104,13 +105,13 @@ async function handleUpdate(update) {
     try {
       const result = await getMarkets();
       const live = (result.markets || []).filter(m => m.fresh);
-      const sample = live.slice(0, 15).map(m => "• " + escapeHtml(m.symbol) + " — " + escapeHtml(m.lastPrice)).join("\\n");
+      const sample = live.slice(0, 15).map(m => "• " + escapeHtml(m.symbol) + " — " + escapeHtml(m.lastPrice)).join("\n");
       return send(chatId,
-        "<b>Наблюдаемые рынки</b>\\n" +
-        "Всего: <b>" + Number(result.count || 0) + "</b> · LIVE: <b>" + live.length + "</b>\\n" +
+        "<b>Наблюдаемые рынки</b>\n" +
+        "Всего: <b>" + Number(result.count || 0) + "</b> · LIVE: <b>" + live.length + "</b>\n" +
         (sample || "Пока нет свежих котировок.") +
-        (live.length > 15 ? "\\n…и ещё " + (live.length - 15) : "") +
-        "\\n\\nПоказываются только активы с фактически полученными котировками."
+        (live.length > 15 ? "\n…и ещё " + (live.length - 15) : "") +
+        "\n\nПоказываются только активы с фактически полученными котировками."
       );
     } catch (error) {
       return send(chatId, "Не удалось загрузить рынки: " + escapeHtml(error.message));
