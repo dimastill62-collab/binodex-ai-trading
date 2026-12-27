@@ -213,7 +213,7 @@
           return;
         }
         try {
-          const response = await fetch("https://binodex-ai-market-terminal.onrender.com/api/telegram/notify", {
+          const response = await fetch("/api/telegram/notify", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             cache: "no-store",
