@@ -183,8 +183,26 @@ if (TOKEN) {
   console.warn("[TELEGRAM] TELEGRAM_BOT_TOKEN is not set; webhook is disabled.");
 }
 
+async function sendSignalNotification(chatId, data) {
+  const side = data.direction === "UP" ? "BUY" : "SELL";
+  const symbol = escapeHtml(data.symbol + (data.otc ? " · OTC" : ""));
+  const price = Number(data.price);
+  const expiry = Number(data.expiresAt);
+  const expiryText = Number.isFinite(expiry) ? new Date(expiry).toLocaleTimeString("ru-RU") : "—";
+  const priceText = Number.isFinite(price) ? String(price) : "—";
+  return send(chatId,
+    "<b>Binarium AI · " + side + "</b>\n" +
+    "Актив: <b>" + symbol + "</b>\n" +
+    "Цена: <b>" + escapeHtml(priceText) + "</b>\n" +
+    "Экспирация: <b>" + escapeHtml(expiryText) + "</b>\n\n" +
+    "Это аналитический сигнал, не гарантия результата. Сделка не открывалась.",
+    { reply_markup: { inline_keyboard: [[{ text: "Открыть терминал", web_app: { url: APP_URL } }]] } }
+  );
+}
+
 module.exports = {
   webhookSecret: WEBHOOK_SECRET,
+  sendSignalNotification,
   handleWebhookUpdate: async update => {
     try { await handleUpdate(update); }
     catch (error) { console.error("[TELEGRAM] webhook update failed:", error.message); }
