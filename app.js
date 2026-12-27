@@ -522,6 +522,7 @@
     });
     signals.sort((a,b)=>Number(b.fresh)-Number(a.fresh)||b.voteStrength-a.voteStrength);
     renderMarkets();
+    renderBestAsset();
     renderJournal();
   }
   function forexMarketClosed(date = new Date()) {
@@ -530,6 +531,43 @@
     // FX generally trades from Sunday 22:00 UTC through Friday 22:00 UTC.
     return day === 6 || (day === 0 && hour < 22) || (day === 5 && hour >= 22);
   }
+  function renderBestAsset() {
+    const host=$("bestAssetPanel");
+    if(!host)return;
+    const duration=expiryDuration();
+    const qualified=signals.filter(s=>{
+      if(!s.fresh||s.count<55||(s.direction!=="UP"&&s.direction!=="DOWN"))return false;
+      return signalPassesAccuracyGate(keyOf(s.symbol,s.otc),duration,s.direction);
+    }).map(s=>{
+      const stats=accuracyStats(keyOf(s.symbol,s.otc),duration,s.direction);
+      return {...s,stats,rankScore:stats.accuracy*1000+s.voteStrength};
+    }).sort((a,b)=>b.stats.accuracy-a.stats.accuracy||b.voteStrength-a.voteStrength||b.count-a.count);
+    const name=$("bestAssetName"),dir=$("bestAssetDirection"),reason=$("bestAssetReason");
+    const status=$("bestAssetStatus"),accuracy=$("bestAssetAccuracy"),strength=$("bestAssetStrength");
+    const expiry=$("bestAssetExpiry"),button=$("bestAssetSelect"),caption=$("bestAssetCaption");
+    if(expiry)expiry.textContent=$("terminalExpiry")?.selectedOptions?.[0]?.textContent||"1 минута";
+    if(!qualified.length){
+      if(name)name.textContent="Пока нет подтверждённого кандидата";
+      if(dir){dir.textContent="WAIT · НЕ ВХОДИТЬ";dir.className="best-asset-wait";}
+      if(reason)reason.textContent="Ни один актив пока не сочетает свежие котировки, минимум 55 наблюдений и 30 завершённых проверок с точностью от 85% на выбранной экспирации.";
+      if(status)status.textContent="НЕТ ДОПУСКА";
+      if(accuracy)accuracy.textContent="—";
+      if(strength)strength.textContent="—";
+      if(caption)caption.textContent="СИСТЕМА НЕ ВЫБИРАЕТ АКТИВ БЕЗ ДОКАЗАТЕЛЬСТВ";
+      if(button){button.disabled=true;delete button.dataset.symbol;delete button.dataset.otc;}
+      return;
+    }
+    const best=qualified[0];
+    if(name)name.textContent=best.symbol+(best.otc?" · OTC":" · FOREX");
+    if(dir){dir.textContent=best.direction==="UP"?"▲ BUY · ВВЕРХ":"▼ SELL · ВНИЗ";dir.className=best.direction==="UP"?"best-asset-up":"best-asset-down";}
+    if(reason)reason.textContent="Лучший результат среди активов, прошедших фильтр. "+best.stats.wins+" побед из "+best.stats.samples+" проверок; "+(best.reason||"направление подтверждено")+".";
+    if(status)status.textContent="КАНДИДАТ ПРОВЕРЕН";
+    if(accuracy)accuracy.textContent=best.stats.accuracy.toFixed(1)+"%";
+    if(strength)strength.textContent=best.voteStrength+"/100";
+    if(caption)caption.textContent="ЛУЧШИЙ ИЗ "+qualified.length+" ПРОШЕДШИХ ФИЛЬТР";
+    if(button){button.disabled=false;button.dataset.symbol=best.symbol;button.dataset.otc=String(best.otc);}
+  }
+
   function renderMarkets() {
     const el=$("marketList"); if(!el)return;
     const query=String($("marketSearch")?.value||"").trim().toLowerCase();
@@ -657,6 +695,15 @@
     }
     scan();renderChart();
   }
+  $("bestAssetSelect")?.addEventListener("click",e=>{
+    const button=e.currentTarget;
+    if(button.disabled||!button.dataset.symbol)return;
+    selectInstrument(button.dataset.symbol,button.dataset.otc==="true");
+    const terminal=$("terminalPanel");
+    terminal?.scrollIntoView({behavior:"smooth",block:"start"});
+    if($("terminalAsset"))$("terminalAsset").value=currentKey();
+    updateTerminal();
+  });
   $("marketList")?.addEventListener("click",e=>{
     const row=e.target.closest("[data-symbol]");if(!row)return;
     selectInstrument(row.dataset.symbol,row.dataset.otc==="true");
