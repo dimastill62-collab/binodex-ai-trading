@@ -138,8 +138,14 @@ async function poll() {
   }
 }
 
+// Use Telegram webhooks instead of long polling. This prevents getUpdates
+// conflicts when Render replaces an instance during a rolling deploy.
+const WEBHOOK_SECRET = TOKEN
+  ? require("node:crypto").createHash("sha256").update(TOKEN).digest("hex")
+  : "";
+
 if (TOKEN) {
-  console.log("[TELEGRAM] bot polling enabled");
+  console.log("[TELEGRAM] webhook mode enabled");
   telegram("setMyCommands", { commands: [
     { command: "start", description: "Главное меню" },
     { command: "terminal", description: "Открыть терминал" },
@@ -148,9 +154,22 @@ if (TOKEN) {
     { command: "signal", description: "Открыть панель сигналов" },
     { command: "help", description: "Помощь" }
   ] }).catch(error => console.error("[TELEGRAM] command menu setup failed:", error.message));
-  poll();
+  telegram("setWebhook", {
+    url: APP_URL.replace(/\/$/, "") + "/api/telegram/webhook",
+    secret_token: WEBHOOK_SECRET,
+    allowed_updates: ["message"],
+    drop_pending_updates: false
+  }).then(() => console.log("[TELEGRAM] webhook registered"))
+    .catch(error => console.error("[TELEGRAM] webhook registration failed:", error.message));
 } else {
-  console.warn("[TELEGRAM] TELEGRAM_BOT_TOKEN is not set; bot polling is disabled.");
+  console.warn("[TELEGRAM] TELEGRAM_BOT_TOKEN is not set; webhook is disabled.");
 }
 
-module.exports = { stop: () => { stopped = true; } };
+module.exports = {
+  webhookSecret: WEBHOOK_SECRET,
+  handleWebhookUpdate: async update => {
+    try { await handleUpdate(update); }
+    catch (error) { console.error("[TELEGRAM] webhook update failed:", error.message); }
+  },
+  stop: () => { stopped = true; }
+};
