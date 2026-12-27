@@ -365,8 +365,12 @@
     }
     const retained = [];
     for (const lane of lanes.values()) {
-      const settled = lane.filter(item => item.result === "WIN" || item.result === "LOSS" || item.result === "TIE");
+      const settled = lane.filter(item => item.result === "WIN" || item.result === "LOSS");
+      const ties = lane.filter(item => item.result === "TIE");
       const keep = new Set(settled.slice(-JOURNAL_LANE_SAMPLES));
+      // Keep a small tie history for the journal display without letting ties
+      // reduce the 30 decisive outcomes required by the accuracy gate.
+      for (const item of ties.slice(-5)) keep.add(item);
       for (const item of lane) if (item.result === "PENDING") keep.add(item);
       for (const item of lane) if (keep.has(item)) retained.push(item);
     }
