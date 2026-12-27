@@ -240,22 +240,29 @@
     const strength=direction==="WAIT"?0:Math.round(Math.max(buy,sell)/26*100);
     return {direction,buy,sell,votes:Math.max(buy,sell),voteStrength:strength,reason,rsi:r,atr,mean,sd,roc:roc10,e9,e21,prices:p,indicators,groups,upGroups,downGroups};
   }
-  // Signal lock: require 5 distinct fresh ticks before publishing a new
-  // direction. Keep the last confirmed direction through brief neutral/noisy
-  // readings; switch only after 5 consecutive opposite confirmations.
+  // Anti-flip signal gate: require 6 distinct ticks for the first signal,
+  // then hold it for at least 30 seconds and require 8 opposite ticks to switch.
+  // Neutral readings do not reset the last direction, preventing duplicate
+  // BUY/SELL alerts when the feed briefly becomes indecisive.
   const stableSignals = new Map();
+  const SIGNAL_MIN_HOLD_MS = 30000;
+  const SIGNAL_INITIAL_CONFIRMATIONS = 6;
+  const SIGNAL_SWITCH_CONFIRMATIONS = 8;
+  const SIGNAL_NEUTRAL_EXPIRY = 12;
   function analyzeStable(key, list) {
     const raw = analyze(list);
     const last = list && list[list.length - 1];
     let state = stableSignals.get(key);
     if (!state) state = {
       lastTick: "", candidate: "WAIT", streak: 0, neutralStreak: 0,
-      direction: "WAIT", strength: 0, confirmedAt: 0,
-      reason: "Нужно 5 последовательных подтверждений"
+      direction: "WAIT", lastConfirmedDirection: "WAIT", strength: 0,
+      confirmedAt: 0, lastChangeAt: 0,
+      reason: "Нужно 6 последовательных подтверждений"
     };
     if (!Number.isFinite(state.confirmedAt)) state.confirmedAt = 0;
-    // Migrate an older in-memory state created before neutralStreak existed.
+    if (!Number.isFinite(state.lastChangeAt)) state.lastChangeAt = state.confirmedAt || 0;
     if (!Number.isFinite(state.neutralStreak)) state.neutralStreak = 0;
+    if (!state.lastConfirmedDirection) state.lastConfirmedDirection = state.direction || "WAIT";
 
     const tickId = last ? String(last.time) : "";
     if (tickId && tickId !== state.lastTick) {
@@ -264,13 +271,11 @@
         state.candidate = "WAIT";
         state.streak = 0;
         state.neutralStreak += 1;
-        // Brief neutral readings do not flicker the signal. Five consecutive
-        // neutral readings expire it, preventing an old direction lingering.
-        if (state.neutralStreak >= 5) {
+        if (state.neutralStreak >= SIGNAL_NEUTRAL_EXPIRY) {
           state.direction = "WAIT";
           state.strength = 0;
-          state.confirmedAt = 0;
-          state.reason = "Подтверждение направления потеряно: 5 нейтральных проверок";
+          state.reason = "Нет устойчивого преимущества — ожидание";
+          // Keep lastConfirmedDirection and confirmedAt to prevent same-side re-alerts.
         }
       } else if (raw.direction === state.direction) {
         state.candidate = "WAIT";
@@ -278,17 +283,34 @@
         state.neutralStreak = 0;
         state.strength = raw.voteStrength;
         state.reason = raw.reason;
+      } else if (state.direction === "WAIT" && raw.direction === state.lastConfirmedDirection) {
+        // Do not re-issue the same direction after a neutral pause.
+        state.candidate = "WAIT";
+        state.streak = 0;
+        state.neutralStreak = 0;
+        state.reason = "Ожидание подтверждения нового направления";
       } else {
         state.neutralStreak = 0;
-        if (raw.direction === state.candidate) state.streak += 1;
-        else { state.candidate = raw.direction; state.streak = 1; }
-        if (state.streak >= 5) {
-          state.direction = state.candidate;
-          state.strength = raw.voteStrength;
-          state.confirmedAt = last.time;
-          state.reason = raw.reason;
-          state.candidate = "WAIT";
+        const isFirstSignal = state.lastConfirmedDirection === "WAIT";
+        const holdElapsed = !state.lastChangeAt || (last.time - state.lastChangeAt >= SIGNAL_MIN_HOLD_MS);
+        if (!isFirstSignal && !holdElapsed) {
+          state.candidate = raw.direction;
           state.streak = 0;
+          state.reason = "Защита от смены сигнала: минимум 30 секунд удержания";
+        } else {
+          if (raw.direction === state.candidate) state.streak += 1;
+          else { state.candidate = raw.direction; state.streak = 1; }
+          const required = isFirstSignal ? SIGNAL_INITIAL_CONFIRMATIONS : SIGNAL_SWITCH_CONFIRMATIONS;
+          if (state.streak >= required) {
+            state.direction = state.candidate;
+            state.lastConfirmedDirection = state.candidate;
+            state.strength = raw.voteStrength;
+            state.confirmedAt = last.time;
+            state.lastChangeAt = last.time;
+            state.reason = raw.reason;
+            state.candidate = "WAIT";
+            state.streak = 0;
+          }
         }
       }
     }
@@ -299,18 +321,18 @@
       state.candidate = "WAIT";
       state.streak = 0;
       state.strength = 0;
-      state.confirmedAt = 0;
       state.reason = "Ожидание свежих котировок";
     }
     stableSignals.set(key, state);
     const pending = state.candidate !== "WAIT";
+    const required = state.lastConfirmedDirection === "WAIT" ? SIGNAL_INITIAL_CONFIRMATIONS : SIGNAL_SWITCH_CONFIRMATIONS;
     return {
       ...raw,
       direction: state.direction,
       voteStrength: state.direction === "WAIT" ? 0 : state.strength,
       reason: state.direction === "WAIT"
-        ? (pending ? "Проверка направления: " + state.streak + "/5 подтверждений" : state.reason)
-        : (pending ? "Сохранён последний подтверждённый сигнал; проверка смены " + state.streak + "/5" : state.reason),
+        ? (pending ? "Проверка направления: " + state.streak + "/" + required + " подтверждений" : state.reason)
+        : (pending ? "Сигнал удерживается; проверка смены: " + state.streak + "/" + required : state.reason),
       confirmationCount: state.streak,
       pendingDirection: state.candidate
     };
@@ -369,8 +391,8 @@
     const state = stableSignals.get(key);
     const direction = state?.direction || "WAIT";
     const previous = journalLastDirection.get(key) || "WAIT";
-    if (direction === "WAIT") journalLastDirection.set(key, "WAIT");
-    else if (direction !== previous) {
+    // A temporary WAIT must not allow the same direction to be journaled again.
+    if (direction !== "WAIT" && direction !== previous) {
       for (const duration of [5000,10000,15000,30000,45000,60000,300000]) journal.push({ key, symbol:tick.symbol, otc:tick.otc, direction, entryPrice:tick.price, entryTime:tick.time, duration, result:"PENDING", exitPrice:null, exitTime:null });
       journalLastDirection.set(key, direction);
       changed = true;
