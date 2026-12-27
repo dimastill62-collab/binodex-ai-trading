@@ -36,24 +36,6 @@ async function send(chatId, text, extra = {}) {
   });
 }
 
-async function getMarketStatus() {
-  const response = await fetch("http://127.0.0.1:" + PORT + "/api/health", {
-    cache: "no-store",
-    signal: AbortSignal.timeout(5000)
-  });
-  if (!response.ok) throw new Error("Market API HTTP " + response.status);
-  return response.json();
-}
-
-async function getMarkets() {
-  const response = await fetch("http://127.0.0.1:" + PORT + "/api/markets", {
-    cache: "no-store",
-    signal: AbortSignal.timeout(7000)
-  });
-  if (!response.ok) throw new Error("Markets API HTTP " + response.status);
-  return response.json();
-}
-
 async function handleUpdate(update) {
   const message = update.message;
   if (!message?.chat?.id || typeof message.text !== "string") return;
@@ -79,13 +61,8 @@ async function handleUpdate(update) {
   if (command === "/terminal" || command === "/signal") {
     return send(chatId, "Все инструменты находятся внутри Mini App. Открой его через кнопку меню Telegram.");
   }
-  if (command === "/status") {
-    try {
-      return send(chatId, "Статус источников, котировки и сигналы Pocket Option находятся внутри Mini App. Открой терминал через кнопку меню Telegram.");
-  }
-  if (command === "/markets") {
-    try {
-      return send(chatId, "Каталог активов и доступные таймфреймы находятся внутри Mini App Pocket Option.");
+  if (command === "/status" || command === "/markets") {
+    return send(chatId, "Статус источников, котировки, список активов и сигналы Pocket Option находятся внутри Mini App. Открой терминал через кнопку меню Telegram.");
   }
   if (text.startsWith("/")) return send(chatId, "Неизвестная команда. Напиши /help.");
 }
