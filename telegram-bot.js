@@ -25,6 +25,8 @@ async function telegram(method, payload = {}, timeoutMs = 35000) {
   return result.result;
 }
 
+const MAIN_KEYBOARD = { keyboard: [[{ text: "/terminal" }, { text: "/signal" }], [{ text: "/status" }, { text: "/markets" }], [{ text: "/help" }]], resize_keyboard: true, is_persistent: true };
+
 async function send(chatId, text, extra = {}) {
   return telegram("sendMessage", {
     chat_id: chatId,
@@ -63,9 +65,9 @@ async function handleUpdate(update) {
   if (command === "/start") {
     return send(chatId,
       "<b>Binarium AI</b>\n\n" +
-      "Привет! Я бот терминала Binarium AI. Здесь можно проверить состояние потока котировок и открыть Mini App.\n\n" +
+      "Привет! Я бот терминала Binarium AI. Здесь можно открыть Mini App, посмотреть состояние рыночных данных и список наблюдаемых активов.\n\n" +
       "Важно: бот показывает аналитику, не открывает сделки и не обещает гарантированную точность.",
-      { reply_markup: { inline_keyboard: [[{ text: "Открыть Binarium AI", web_app: { url: APP_URL } }]] } }
+      { reply_markup: { inline_keyboard: [[{ text: "Открыть Binarium AI", web_app: { url: APP_URL } }]], ...MAIN_KEYBOARD } }
     );
   }
   if (command === "/help") {
@@ -81,8 +83,8 @@ async function handleUpdate(update) {
     );
   }
   if (command === "/terminal" || command === "/signal") {
-    return send(chatId, "Открой терминал, чтобы выбрать актив и экспирацию и запросить анализ текущих котировок.", {
-      reply_markup: { inline_keyboard: [[{ text: "Открыть терминал", web_app: { url: APP_URL } }]] }
+    return send(chatId, "Открой терминал, чтобы выбрать актив и экспирацию и запросить анализ доступных рыночных данных.", {
+      reply_markup: { inline_keyboard: [[{ text: "Открыть терминал", web_app: { url: APP_URL } }]], ...MAIN_KEYBOARD }
     });
   }
   if (command === "/status") {
@@ -91,7 +93,9 @@ async function handleUpdate(update) {
       const age = status.tickAgeMs == null ? "нет тиков" : Math.round(status.tickAgeMs / 1000) + " сек. назад";
       return send(chatId,
         "<b>Состояние Binarium AI</b>\n" +
-        "WebSocket: <b>" + escapeHtml(status.state || "unknown") + "</b>\n" +
+        "Подключение: <b>" + escapeHtml(status.state || "unknown") + "</b>\n" +
+        "Источник: <b>" + escapeHtml(status.referenceSource || status.source || "неизвестен") + "</b>\n" +
+        "Фоновый сканер: <b>" + (status.backgroundScanner?.enabled ? "включён" : "выключен") + "</b>\n" +
         "Получено событий: <b>" + Number(status.tickFrameCount || 0) + "</b>\n" +
         "Наблюдаемых рынков: <b>" + Number(status.observedMarkets || 0) + "</b>\n" +
         "Последний тик: <b>" + escapeHtml(age) + "</b>\n" +
@@ -108,6 +112,7 @@ async function handleUpdate(update) {
       const sample = live.slice(0, 15).map(m => "• " + escapeHtml(m.symbol) + " — " + escapeHtml(m.lastPrice)).join("\n");
       return send(chatId,
         "<b>Наблюдаемые рынки</b>\n" +
+        "<i>Цены могут быть справочными и не являются подтверждёнными котировками Binarium.</i>\n" +
         "Всего: <b>" + Number(result.count || 0) + "</b> · LIVE: <b>" + live.length + "</b>\n" +
         (sample || "Пока нет свежих котировок.") +
         (live.length > 15 ? "\n…и ещё " + (live.length - 15) : "") +
@@ -146,9 +151,7 @@ const WEBHOOK_SECRET = TOKEN
 
 if (TOKEN) {
   console.log("[TELEGRAM] webhook mode enabled");
-  telegram("setMyName", { name: "Binarium AI" }).catch(error => console.error("[TELEGRAM] bot name update failed:", error.message));
-  telegram("setMyDescription", { description: "Binarium AI — торговый терминал анализа рынка и сигналов. Только аналитика, без автоматического открытия сделок." }).catch(error => console.error("[TELEGRAM] bot description update failed:", error.message));
-  telegram("setMyShortDescription", { short_description: "Binarium AI — анализ рынка и торговые сигналы." }).catch(error => console.error("[TELEGRAM] bot short description update failed:", error.message));
+  // Bot profile metadata is configured separately; do not rewrite it on every Render restart.
   telegram("setMyCommands", { commands: [
     { command: "start", description: "Главное меню" },
     { command: "terminal", description: "Открыть терминал" },
