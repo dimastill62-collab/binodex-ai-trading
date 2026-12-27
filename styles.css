@@ -900,3 +900,13 @@ body.signals-page{min-height:100vh;background:radial-gradient(ellipse at 75% 0%,
 .binarium-terminal-app .selected-reference-quote strong{grid-column:2;grid-row:1/3;font:600 17px 'DM Mono',monospace;color:#f1f6ff}
 .binarium-terminal-app .selected-reference-quote span{font-size:9px;color:#8da5c4}
 @media(max-width:560px){.binarium-terminal-app .selected-reference-quote{padding:8px 10px}.binarium-terminal-app .selected-reference-quote strong{font-size:15px}}
+
+/* Compact favorites row for frequently selected instruments. */
+.binarium-terminal-app .terminal-favorites{display:flex;align-items:center;gap:7px;min-width:0;margin:7px 0 2px}
+.binarium-terminal-app .favorite-toggle,.binarium-terminal-app .favorite-chip{flex:0 0 auto;border:1px solid #28476e;border-radius:8px;background:#0b2140;color:#a9c5e8;padding:6px 9px;font:600 9px 'DM Mono',monospace;white-space:nowrap}
+.binarium-terminal-app .favorite-toggle.is-favorite{border-color:#b58b3e;color:#ffd782;background:#302714}
+.binarium-terminal-app .favorite-assets{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.binarium-terminal-app .favorite-assets::-webkit-scrollbar{display:none}
+.binarium-terminal-app .favorite-chip{padding:6px 8px;color:#d7e7ff}
+.binarium-terminal-app .favorite-chip:active,.binarium-terminal-app .favorite-toggle:active{transform:scale(.97)}
+@media(max-width:560px){.binarium-terminal-app .terminal-favorites{gap:5px}.binarium-terminal-app .favorite-toggle,.binarium-terminal-app .favorite-chip{font-size:8px;padding:6px 7px}}
