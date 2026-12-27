@@ -14,8 +14,8 @@ test("FX reference builder calculates direct and cross rates from USD base", () 
   const bySymbol = new Map(quotes.map(quote => [quote.symbol, quote]));
   assert.equal(bySymbol.get("EUR/USD").price, 1.25);
   assert.equal(bySymbol.get("USD/JPY").price, 160);
-  assert.equal(bySymbol.get("EUR/GBP").price, 0.8);
-  assert.equal(bySymbol.get("GBP/JPY").price, 250);
+  assert.ok(Math.abs(bySymbol.get("EUR/GBP").price - 0.8) < 1e-12);
+  assert.ok(Math.abs(bySymbol.get("GBP/JPY").price - 250) < 1e-12);
   assert.equal(bySymbol.get("EUR/USD").timestamp, 1798372800);
   assert.equal(bySymbol.get("EUR/USD").receivedAt, 1800000000000);
   assert.equal(bySymbol.get("EUR/USD").isOfficialBinarium, false);
