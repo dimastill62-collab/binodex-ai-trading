@@ -1,6 +1,6 @@
 # BinoDex Signals
 
-Read-only market analysis terminal for the web and Telegram Mini App. The project displays technical signals; it does not execute trades.
+Read-only market analysis terminal and Telegram bot. The project displays technical signals; it does not execute trades.
 
 ## Features
 - Live Forex and OTC market data through the server-side BinoDex WebSocket gateway.
@@ -8,8 +8,9 @@ Read-only market analysis terminal for the web and Telegram Mini App. The projec
 - Manual signal generation for the selected asset and expiry; confirmed signals are locked to avoid tick-by-tick flicker.
 - Candlestick chart built from received WebSocket quotes.
 - Indicator breakdown, signal forward-test journal, and market scanner.
+- Telegram bot commands: /start, /help, /terminal, /signal, /status, and /markets.
+- Telegram Mini App launch button and server-side validation of Telegram `initData`.
 - Responsive Telegram Mini App layout and Telegram WebApp lifecycle integration.
-- Server-side validation of Telegram `initData` using the bot token and a 24-hour freshness limit.
 
 ## Important limitations
 - Read-only mode: no broker demo or real orders are sent.
@@ -23,16 +24,19 @@ Read-only market analysis terminal for the web and Telegram Mini App. The projec
 `npm start`
 
 ## Telegram setup
-1. Create a bot with [@BotFather](https://t.me/BotFather).
-2. In Render, set `TELEGRAM_BOT_TOKEN` on the BinoDex backend service. Keep the token private.
-3. In BotFather, open `/mybots` → select the bot → **Bot Settings** → **Configure Mini App** (or **Menu Button**, depending on the BotFather flow).
-4. Set the Mini App URL to `https://binodex-ai-trading.onrender.com/`.
-5. Open the bot in Telegram and launch the Mini App.
+1. Create or open the bot with [@BotFather](https://t.me/BotFather).
+2. In Render, set `TELEGRAM_BOT_TOKEN` on the BinoDex backend service. The bot uses long polling and starts automatically after deploy.
+3. Optionally set `TELEGRAM_MINI_APP_URL` to the public terminal URL. Default: `https://binodex-ai-market-terminal.onrender.com/`.
+4. In BotFather, configure the bot's Mini App / Menu Button and use the same terminal URL.
+5. Open the bot and send `/start`. The command menu also exposes /terminal, /status, /markets, and /help.
 
-The Mini App can display the read-only signal terminal without Telegram authentication configured, but server-verified Telegram identity is enabled only after `TELEGRAM_BOT_TOKEN` is set in Render.
+Keep the bot token private. Do not commit it to GitHub or paste it into source files.
+
+The Mini App validates Telegram identity through `POST /api/telegram/auth`; the backend requires `TELEGRAM_BOT_TOKEN` and verifies the raw Telegram `initData`. The bot can respond to commands without the Mini App being configured, but its launch button requires a valid public URL and BotFather Mini App configuration.
 
 ## API
 - `GET /api/health` — market gateway status.
+- `GET /api/markets` — only actually observed market quotes and freshness.
 - `POST /api/telegram/auth` — validates raw Telegram WebApp `initData`; never trusts `initDataUnsafe`.
 
 The server exposes the static website and market-data WebSocket gateway.
