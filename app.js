@@ -365,15 +365,19 @@
     const cacheKey = key + ":" + duration;
     const cached = journalStatsCache.get(cacheKey);
     if (cached) return cached;
-    let samples = 0, wins = 0;
-    for (const item of journal) {
-      if (item.key !== key || item.duration !== duration) continue;
-      if (item.result === "WIN" || item.result === "LOSS") {
-        samples++;
-        if (item.result === "WIN") wins++;
-      }
-    }
-    const stats = { samples, wins, accuracy: samples ? wins / samples * 100 : 0 };
+    // Use a rolling window: old market regimes must not keep a pair qualified
+    // after its recent performance has deteriorated.
+    const settled = journal.filter(item =>
+      item.key === key && item.duration === duration &&
+      (item.result === "WIN" || item.result === "LOSS")
+    ).slice(-MIN_ACCURACY_SAMPLES);
+    const wins = settled.reduce((sum, item) => sum + (item.result === "WIN" ? 1 : 0), 0);
+    const stats = {
+      samples: settled.length,
+      wins,
+      losses: settled.length - wins,
+      accuracy: settled.length ? wins / settled.length * 100 : 0
+    };
     journalStatsCache.set(cacheKey, stats);
     return stats;
   }
@@ -400,7 +404,7 @@
       return '<div class="expiry-stat"><small>'+Math.round(ms/1000)+' СЕК.</small><b>'+pct+'</b><span>'+w+' / '+l+' · '+rows.length+'</span></div>';
     }).join("");
     host.innerHTML = '<div class="terminal-metrics"><div>ЗАВЕРШЕНО <b>'+settled.length+'</b></div><div>ОБЩАЯ ТОЧНОСТЬ <b>'+accuracy+'</b></div><div>ПОБЕДЫ / ПОТЕРИ <b>'+wins+' / '+losses+'</b></div><div>НИЧЬИ / ОЖИДАЮТ <b>'+ties+' / '+pending+'</b></div></div>' +
-      '<p class="terminal-details">Фильтр допускает сигнал только если по этому активу и выбранной экспирации есть минимум 30 завершённых проверок и фактическая точность не ниже 85%. Пока статистики нет или порог не достигнут — показывается WAIT. Результат теста по котировкам не гарантирует будущую точность.</p>' +
+      '<p class="terminal-details">Фильтр допускает сигнал только если по этому активу и выбранной экспирации есть минимум 30 последних завершённых проверок по активу и экспирации, а точность на этом скользящем окне не ниже 85%. Старые результаты не маскируют ухудшение качества. Пока статистики нет или порог не достигнут — показывается WAIT. Результат теста по котировкам не гарантирует будущую точность.</p>' +
       '<div class="expiry-matrix">'+horizonStats+'</div>' +
       (recent.length ? recent.map(x => '<div class="market-row"><span class="asset">'+safe(x.symbol)+(x.otc?' · OTC':'')+'<small>'+x.direction+' · '+new Date(x.entryTime).toLocaleString()+' · '+Math.round(x.duration/1000)+' сек.</small></span><span class="price">'+priceFormat(x.entryPrice)+' → '+(x.exitPrice==null?'ожидание':priceFormat(x.exitPrice))+'</span><span class="signal '+(x.result==='WIN'?'up':x.result==='LOSS'?'down':'wait')+'">'+x.result+'</span></div>').join('') : '<div class="empty-state">Пока нет записей. Сигналы будут записываться автоматически после подтверждения.</div>');
   }
@@ -746,7 +750,7 @@
     const accuracy = accuracyStats(currentKey(), expiryDuration());
     const qualified = signalPassesAccuracyGate(currentKey(), expiryDuration());
     const gatedAnalysis = fresh && (analysis.direction === "UP" || analysis.direction === "DOWN") && !qualified
-      ? {...analysis,direction:"WAIT",voteStrength:0,reason:"BUY/SELL пока скрыт: проверено "+accuracy.samples+"/30 сделок, точность "+accuracy.accuracy.toFixed(1)+"%. Нужны минимум 30 сделок и не менее 85%."}
+      ? {...analysis,direction:"WAIT",voteStrength:0,reason:"BUY/SELL пока скрыт: проверено "+accuracy.samples+"/30 последних сделок, точность "+accuracy.accuracy.toFixed(1)+"%. Нужны минимум 30 сделок и не менее 85% на последних 30 проверках."}
       : analysis;
     requestedSignal={key:currentKey(),analysis:fresh?gatedAnalysis:{...analysis,direction:"WAIT",voteStrength:0,reason:"Нет свежих котировок — запроси сигнал после восстановления потока"},price:fresh?last.price:null,tickCount:list.length,requestedAt,expiresAt:requestedAt+expiryDuration()};
     window.dispatchEvent(new CustomEvent("binodex:signal", { detail: {
