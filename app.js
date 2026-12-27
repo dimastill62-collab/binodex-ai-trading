@@ -362,7 +362,7 @@
   const MIN_ACCURACY_SAMPLES = 30;
   const MIN_SIGNAL_ACCURACY = 85;
   function trimJournalRows(rows, maxRows = JOURNAL_MAX_ROWS) {
-    return window.BinariumSignalJournal.trimJournalRows(rows, maxRows, JOURNAL_LANE_SAMPLES, 5);
+    return window.BinoDexSignalJournal.trimJournalRows(rows, maxRows, JOURNAL_LANE_SAMPLES, 5);
   }
   let journal = [];
   try {
@@ -408,14 +408,14 @@
           return { samples: settled.length, wins, losses: settled.length - wins,
             accuracy: settled.length ? wins / settled.length * 100 : 0 };
         })()
-      : window.BinariumSignalJournal.calculateAccuracy(journal, key, duration, lane, MIN_ACCURACY_SAMPLES);
+      : window.BinoDexSignalJournal.calculateAccuracy(journal, key, duration, lane, MIN_ACCURACY_SAMPLES);
     journalStatsCache.set(cacheKey, stats);
     return stats;
   }
   function signalPassesAccuracyGate(key, duration = expiryDuration(), direction = null) {
     if (direction !== "UP" && direction !== "DOWN") return false;
     const stats = accuracyStats(key, duration, direction);
-    return window.BinariumSignalJournal.passesAccuracyGate(stats, MIN_ACCURACY_SAMPLES, MIN_SIGNAL_ACCURACY);
+    return window.BinoDexSignalJournal.passesAccuracyGate(stats, MIN_ACCURACY_SAMPLES, MIN_SIGNAL_ACCURACY);
   }
 
   function renderJournal() {
@@ -463,7 +463,7 @@
       '<div class="journal-current"><b>ВЫБРАННЫЙ АКТИВ · ' + safe(selected.symbol) + (selected.otc ? ' OTC' : ' FOREX') + ' · ' + Math.round(expiryDuration() / 1000) + ' сек.</b>' +
       '<div><span>BUY <strong>' + activeLabel(activeBuy) + '</strong><small>' + activeBuy.wins + ' / ' + activeBuy.losses + ' · ' + activeBuy.samples + '/30</small></span>' +
       '<span>SELL <strong>' + activeLabel(activeSell) + '</strong><small>' + activeSell.wins + ' / ' + activeSell.losses + ' · ' + activeSell.samples + '/30</small></span></div></div>' +
-      '<p class="terminal-details">Допуск BUY и SELL считается независимо: для конкретного актива, направления и выбранной экспирации нужны 30 последних завершённых проверок с точностью не ниже 85%. Ничьи не входят в расчёт точности. Матрица ниже показывает BUY и SELL отдельно по каждой экспирации, суммарно по активам; это обзор, а не допуск отдельного инструмента. Если выборка меньше 30 или порог не достигнут, система показывает WAIT. Прошлые результаты не гарантируют будущую точность.</p>' +
+      '<p class="terminal-details">Допуск BUY и SELL считается независимо: для конкретного актива, направления и выбранной экспирации нужны 30 последних завершённых проверок с точностью не ниже 85%. Ничьи не входят в расчёт точности. Матрица ниже показывает BUY и SELL отдельно по каждой экспирации, суммарно по активам; это обзор, а не допуск отдельного инструмента. Если выборка меньше 30 или порог не достигнут, система показывает WAIT. Прошлые результаты не гарантируют будущую точность. Журнал хранится локально в браузере этого устройства и не синхронизируется с другими устройствами.</p>' +
       '<div class="expiry-matrix">' + horizonStats + '</div>' +
       (recent.length ? recent.map(x => '<div class="market-row"><span class="asset">' + safe(x.symbol) + (x.otc ? ' · OTC' : '') +
         '<small>' + (x.direction === "UP" ? "BUY" : "SELL") + ' · ' + new Date(x.entryTime).toLocaleString() +
