@@ -8,8 +8,7 @@ const WebSocket = require("ws");
 const telegramBot = require("./telegram-bot");
 
 const PORT = Number(process.env.PORT) || 3000;
-const UPSTREAM_URL = process.env.BINODEX_MARKET_WS_URL ||
-  "wss://api-coins.binodex.app/market/?EIO=4&transport=websocket";
+const UPSTREAM_URL = process.env.BINARIUM_MARKET_WS_URL || "";
 const ALLOWED_INTERVALS = new Set(["5s", "10s", "15s", "30s", "45s", "1m", "5m", "15m", "30m", "1h"]);
 const SYMBOL_PATTERN = /^[A-Z0-9._-]{1,24}(?:\/[A-Z0-9._-]{1,12})?(-OTC)?$/;
 
@@ -18,7 +17,7 @@ app.disable("x-powered-by");
 
 // Telegram Mini App is hosted separately from the market gateway.
 // Allow only the production Mini App origin to call the identity endpoint.
-const MINI_APP_ORIGIN = process.env.BINODEX_MINI_APP_ORIGIN || "https://binodex-ai-market-terminal.onrender.com";
+const MINI_APP_ORIGIN = process.env.BINARIUM_MINI_APP_ORIGIN || "https://binodex-ai-market-terminal.onrender.com";
 app.use((req, res, next) => {
   const origin = req.get("Origin");
   if (origin === MINI_APP_ORIGIN) {
@@ -50,7 +49,7 @@ const marketHistory = new Map();
 const MAX_HISTORY_PER_MARKET = 2500;
 // Keep the most recently requested market set across browser tab disconnects.
 // Start with a baseline market basket so the upstream feed is warm before any browser connects.
-// Candidate catalogue collected from BinoDex-facing market pages. These are subscription probes, not confirmation of broker availability.
+// Candidate symbols only; availability must be confirmed against the configured Binarium quote source.
 const DEFAULT_SYMBOLS = ["EUR/USD","GBP/USD","AUD/USD","NZD/USD","USD/JPY","USD/CHF","USD/CAD","EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","EUR/AUD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/CAD","GBP/AUD","GBP/NZD","AUD/JPY","AUD/CHF","AUD/CAD","AUD/NZD","CAD/JPY","CAD/CHF","NZD/JPY","NZD/CHF","NZD/CAD","CHF/JPY","USD/SGD","USD/THB","USD/TRY","USD/ZAR","USD/MXN"];
 const DEFAULT_OTC_SYMBOLS = [...DEFAULT_SYMBOLS];
 const DEFAULT_OTHER_ASSETS = ["BTC","ETH","SOL","BNB","XRP","ZEC","DOGE","ADA","HYPE","LINK","TON","AVAX","SUI","NEAR","INJ","AIGENSYN","LTC","PIEVERSE","PLAY","SAGA","SKYAI","DOT","KITE","TRUTH","SAHARA","XLM","PUMP","AAVE","ENA","PAXG","TAO","TIA","FIL","TRX","WLD","UNI","ONDO","VVV","B","SIREN","UB","Q","1000PEPE","1000SHIB","NVDA","AAPL","GOOGL","TSLA","MSFT","AMZN","META","PLTR","MSTR","AMD","AVGO","TSM","CRCL","INTC","MU","EWJ","HOOD","BABA","EWY","QCOM","COIN","QQQ","SPY","XAU","XAG","COPPER","XPT","CL","NATGAS","BZ","XPD","SPX","NDX","DJI","COMP","RUT","SOX","OEX","DJT","DJU"];
@@ -136,7 +135,7 @@ function sendJson(socket, payload) {
 function status() {
   return {
     type: "status",
-    source: "binodex-market-ws",
+    source: "binarium-market-ws",
     state: upstreamState,
     connectedClients: clients.size,
     activeSubscriptions: subscriptions.size,
@@ -198,6 +197,11 @@ function scheduleReconnect() {
 }
 
 function connectUpstream() {
+  if (!UPSTREAM_URL) {
+    upstreamState = "source-not-configured";
+    broadcast({ ...status(), message: "Binarium quote source is not configured. No substitute feed is used." });
+    return;
+  }
   if (upstream && (upstream.readyState === WebSocket.OPEN || upstream.readyState === WebSocket.CONNECTING)) return;
   upstreamState = "connecting";
   broadcast(status());
@@ -207,7 +211,7 @@ function connectUpstream() {
     socket = new WebSocket(UPSTREAM_URL, {
       handshakeTimeout: 12000,
       perMessageDeflate: false,
-      headers: { "User-Agent": "BinoDex-Market-Gateway/1.0" }
+      headers: { "User-Agent": "Binarium-AI-Market-Gateway/1.0" }
     });
   } catch (error) {
     upstreamState = "error";
