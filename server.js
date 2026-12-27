@@ -66,6 +66,31 @@ let tickFrameCount = 0;
 let diagnosticFramesLogged = 0;
 const observedMarketSymbols = new Set();
 
+// Bound in-memory quote history on the always-on gateway. Keep a rolling
+// six-hour window; old, unsubscribed symbols are removed instead of growing
+// the process heap indefinitely during long-running sessions.
+const MARKET_HISTORY_RETENTION_MS = 6 * 60 * 60 * 1000;
+const marketHistoryCleanup = setInterval(() => {
+  const cutoff = Date.now() - MARKET_HISTORY_RETENTION_MS;
+  for (const [key, rows] of marketHistory) {
+    if (!rows.length) {
+      marketHistory.delete(key);
+      observedMarketSymbols.delete(key);
+      continue;
+    }
+    const latest = rows[rows.length - 1];
+    if (!Number.isFinite(latest.timestampMs) || latest.timestampMs < cutoff) {
+      marketHistory.delete(key);
+      observedMarketSymbols.delete(key);
+      continue;
+    }
+    let firstFresh = 0;
+    while (firstFresh < rows.length - 1 && rows[firstFresh].timestampMs < cutoff) firstFresh += 1;
+    if (firstFresh > 0) rows.splice(0, firstFresh);
+  }
+}, 10 * 60 * 1000);
+marketHistoryCleanup.unref();
+
 // Keep the browser status current and recover half-open upstream sockets.
 const upstreamWatchdog = setInterval(() => {
   if (!upstream || upstream.readyState !== WebSocket.OPEN) return;
@@ -567,6 +592,7 @@ server.listen(PORT, "0.0.0.0", () => {
 process.on("SIGTERM", () => {
   clearInterval(browserHeartbeat);
   clearInterval(upstreamWatchdog);
+  clearInterval(marketHistoryCleanup);
   manuallyClosing = true;
   clearTimeout(reconnectTimer);
   if (upstream) upstream.close();
