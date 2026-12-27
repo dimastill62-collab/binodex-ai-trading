@@ -135,7 +135,8 @@ function sendJson(socket, payload) {
 function status() {
   return {
     type: "status",
-    source: UPSTREAM_URL ? "binarium-market-ws" : "external-reference-feed",
+    source: UPSTREAM_URL ? "configured-upstream-unverified" : "external-reference-feed",
+    upstreamConfigured: Boolean(UPSTREAM_URL),
     referenceFeedState,
     referenceLastUpdateAt,
     referenceSource: "Yahoo Finance · unofficial reference only",
@@ -519,8 +520,8 @@ app.get("/api/markets", (_req, res) => {
       lastTickAt,
       lastTickAgeMs,
       fresh,
-      quoteState: fresh ? "FRESH_REFERENCE" : "STALE",
-      quoteSource: last?.source || "Binarium direct WebSocket"
+      quoteState: !fresh ? "STALE" : (String(last?.source || "").toLowerCase().includes("yahoo") ? "FRESH_REFERENCE" : "FRESH_UPSTREAM_UNVERIFIED"),
+      quoteSource: last?.source || (UPSTREAM_URL ? "Configured upstream · source not verified" : "Unknown source")
     };
   }).sort((a, b) => a.symbol.localeCompare(b.symbol));
   const freshMarkets = markets.filter(market => market.fresh).length;
