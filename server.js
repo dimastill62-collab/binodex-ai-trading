@@ -17,7 +17,7 @@ app.disable("x-powered-by");
 
 // Telegram Mini App is hosted separately from the market gateway.
 // Allow only the production Mini App origin to call the identity endpoint.
-const MINI_APP_ORIGIN = process.env.BINARIUM_MINI_APP_ORIGIN || "https://binodex-ai-market-terminal.onrender.com";
+const MINI_APP_ORIGIN = process.env.BINARIUM_MINI_APP_ORIGIN || "https://binarium-ai-market-terminal.onrender.com";
 app.use((req, res, next) => {
   const origin = req.get("Origin");
   if (origin === MINI_APP_ORIGIN) {
@@ -432,7 +432,7 @@ app.get("/api/markets", (_req, res) => {
   }).sort((a, b) => a.symbol.localeCompare(b.symbol));
   const freshMarkets = markets.filter(market => market.fresh).length;
   res.json({
-    source: "BinoDex direct WebSocket",
+    source: "Binarium direct WebSocket",
     observedOnly: true,
     freshnessThresholdMs,
     count: markets.length,
@@ -445,7 +445,7 @@ app.get("/api/markets", (_req, res) => {
 app.get("/api/health", (_req, res) => {
   res.set("Access-Control-Allow-Origin", "*");
   res.set("Cache-Control", "no-store");
-  res.json({ ok: true, service: "binodex-market-gateway", ...status(), timestamp: Date.now() });
+  res.json({ ok: true, service: "binarium-market-gateway", ...status(), timestamp: Date.now() });
 });
 
 
@@ -487,7 +487,7 @@ app.get("/api/news", async (_req, res) => {
   res.set("Cache-Control", "public, max-age=120");
   if (Date.now() - newsCache.at < 180000 && newsCache.items.length) return res.json({ ok: true, cached: true, items: newsCache.items });
   const results = await Promise.allSettled(NEWS_FEEDS.map(async feed => {
-    const response = await fetch(feed.url, { headers: { "User-Agent": "BinoDex-News-Aggregator/1.0", "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml" }, signal: AbortSignal.timeout(9000) });
+    const response = await fetch(feed.url, { headers: { "User-Agent": "Binarium-News-Aggregator/1.0", "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml" }, signal: AbortSignal.timeout(9000) });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const xml = await response.text();
     return parseFeed(xml, feed);
@@ -505,7 +505,7 @@ app.get("/api/calendar", async (_req, res) => {
   if (Date.now() - calendarCache.at < 180000 && calendarCache.events.length) return res.json({ ok: true, cached: true, events: calendarCache.events });
   try {
     const response = await fetch("https://nfs.faireconomy.media/ff_calendar_thisweek.json", {
-      headers: { "User-Agent": "BinoDex-Economic-Calendar/1.0", "Accept": "application/json" },
+      headers: { "User-Agent": "Binarium-Economic-Calendar/1.0", "Accept": "application/json" },
       signal: AbortSignal.timeout(9000)
     });
     if (!response.ok) throw new Error("Calendar source HTTP " + response.status);
@@ -610,7 +610,7 @@ wss.on("connection", (client, request) => {
 });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log("BinoDex server listening on port " + PORT);
+  console.log("Binarium server listening on port " + PORT);
   connectUpstream();
 });
 
