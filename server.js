@@ -5,7 +5,7 @@ const http = require("node:http");
 const path = require("node:path");
 const express = require("express");
 const WebSocket = require("ws");
-require("./telegram-bot");
+const telegramBot = require("./telegram-bot");
 
 const PORT = Number(process.env.PORT) || 3000;
 const UPSTREAM_URL = process.env.BINODEX_MARKET_WS_URL ||
@@ -34,6 +34,13 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: "16kb" }));
+app.post("/api/telegram/webhook", (req, res) => {
+  const expected = telegramBot.webhookSecret;
+  const received = req.get("X-Telegram-Bot-Api-Secret-Token") || "";
+  if (!expected || received !== expected) return res.sendStatus(403);
+  res.sendStatus(200);
+  void telegramBot.handleWebhookUpdate(req.body);
+});
 app.use(express.static(path.join(__dirname), { extensions: ["html"] }));
 
 const server = http.createServer(app);
