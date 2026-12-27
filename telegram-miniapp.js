@@ -35,6 +35,8 @@
     return;
   }
 
+  root.classList.add("telegram-miniapp");
+
   try {
     tg.ready();
     tg.expand();
