@@ -6,11 +6,16 @@ const path = require("node:path");
 const express = require("express");
 const WebSocket = require("ws");
 const telegramBot = require("./telegram-bot");
+const { createScanner } = require("./background-signal-scanner");
 
 const PORT = Number(process.env.PORT) || 3000;
 const UPSTREAM_URL = process.env.BINARIUM_MARKET_WS_URL || "";
 const ALLOWED_INTERVALS = new Set(["5s", "10s", "15s", "30s", "45s", "1m", "5m", "15m", "30m", "1h"]);
 const SYMBOL_PATTERN = /^[A-Z0-9._-]{1,24}(?:\/[A-Z0-9._-]{1,12})?(-OTC)?$/;
+const BINARIUM_QUOTES_VERIFIED = process.env.BINARIUM_QUOTES_VERIFIED === "true";
+const BACKGROUND_SCANNER_ENABLED = BINARIUM_QUOTES_VERIFIED && process.env.BINARIUM_BACKGROUND_SCANNER_ENABLED !== "false";
+const backgroundScanner = createScanner();
+const telegramSubscribers = new Map();
 
 const app = express();
 app.disable("x-powered-by");
@@ -150,7 +155,8 @@ function status() {
     tickAgeMs: lastTickAt ? Math.max(0, Date.now() - lastTickAt) : null,
     upstreamFrameCount,
     tickFrameCount,
-    observedMarkets: marketHistory.size
+    observedMarkets: marketHistory.size,
+    backgroundScanner: { enabled: BACKGROUND_SCANNER_ENABLED, quotesVerified: BINARIUM_QUOTES_VERIFIED, ...backgroundScanner.snapshot() }
   };
 }
 
@@ -277,7 +283,11 @@ function connectUpstream() {
       const encoded = packet.slice("42/graphic,".length);
       try {
         const event = JSON.parse(encoded);
-        rememberMarketEvent(event);
+        const savedTick = rememberMarketEvent(event, BINARIUM_QUOTES_VERIFIED ? "verified-binarium-upstream" : "configured-upstream-unverified");
+        if (BACKGROUND_SCANNER_ENABLED && savedTick) {
+          const signal = backgroundScanner.observe(savedTick);
+          if (signal) void deliverBackgroundSignal(signal);
+        }
         const eventText = JSON.stringify(event);
         if (/price|close|last|rate|tick|candle/i.test(eventText)) {
           tickFrameCount += 1;
@@ -369,20 +379,20 @@ const referencePollTimer = setInterval(() => { void pollReferenceQuotes(); }, 30
 referencePollTimer.unref();
 setTimeout(() => { void pollReferenceQuotes(); }, 1500).unref();
 
-function rememberMarketEvent(event) {
+function rememberMarketEvent(event, sourceLabel = "configured-upstream-unverified") {
   let value = Array.isArray(event) ? event[1] : event;
   if (typeof value === "string") {
-    try { value = JSON.parse(value); } catch { return; }
+    try { value = JSON.parse(value); } catch { return null; }
   }
   const item = value && value.data && typeof value.data === "object" ? value.data : value;
-  if (!item || typeof item !== "object") return;
+  if (!item || typeof item !== "object") return null;
   const rawSymbol = String(item.symbol || item.asset || "").trim().toUpperCase();
   const price = Number(item.price ?? item.close ?? item.last ?? item.rate ?? item.value);
   const rawTime = Number(item.timestamp ?? item.time ?? item.ts ?? Date.now());
-  if (!rawSymbol || !Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return;
+  if (!rawSymbol || !Number.isFinite(price) || price <= 0 || !Number.isFinite(rawTime)) return null;
   const otc = /-OTC$/.test(rawSymbol);
   const symbol = rawSymbol.replace(/-OTC$/, "");
-  if (!SYMBOL_PATTERN.test(symbol)) return;
+  if (!SYMBOL_PATTERN.test(symbol)) return null;
   const timestamp = rawTime < 1e12 ? rawTime * 1000 : rawTime;
   const key = symbol + "|" + otc;
   if (!observedMarketSymbols.has(key)) {
@@ -391,12 +401,13 @@ function rememberMarketEvent(event) {
   }
   const list = marketHistory.get(key) || [];
   const previous = list[list.length - 1];
-  const saved = { ...item, symbol: rawSymbol, timestamp: rawTime, price };
-  if (previous && timestamp < previous.timestampMs) return;
+  const saved = { ...item, symbol: rawSymbol, timestamp: rawTime, timestampMs: timestamp, price, source: item.source || sourceLabel };
+  if (previous && timestamp < previous.timestampMs) return null;
   if (previous && timestamp === previous.timestampMs) list[list.length - 1] = { ...saved, timestampMs: timestamp };
   else list.push({ ...saved, timestampMs: timestamp });
   if (list.length > MAX_HISTORY_PER_MARKET) list.splice(0, list.length - MAX_HISTORY_PER_MARKET);
   marketHistory.set(key, list);
+  return saved;
 }
 
 function sendMarketHistory(client, subscription) {
@@ -454,6 +465,21 @@ app.post("/api/telegram/auth", (req, res) => {
 });
 
 const telegramNotificationTimes = new Map();
+app.post("/api/telegram/subscribe", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken) return res.status(503).json({ ok: false, code: "TELEGRAM_NOT_CONFIGURED", message: "Telegram bot is not configured." });
+  const user = validateTelegramInitData(req.body?.initData, botToken);
+  if (!user) return res.status(401).json({ ok: false, code: "INVALID_TELEGRAM_INIT_DATA", message: "Telegram session is invalid or expired." });
+  const enabled = req.body?.enabled === true;
+  const buy = req.body?.buy === true;
+  const sell = req.body?.sell === true;
+  if (enabled && !buy && !sell) return res.status(400).json({ ok: false, code: "NO_DIRECTIONS", message: "Выбери BUY или SELL." });
+  if (enabled) telegramSubscribers.set(user.id, { buy, sell, updatedAt: Date.now() });
+  else telegramSubscribers.delete(user.id);
+  res.json({ ok: true, enabled, subscribers: telegramSubscribers.size, persistent: false });
+});
+
 app.post("/api/telegram/notify", async (req, res) => {
   res.set("Cache-Control", "no-store");
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
@@ -496,6 +522,17 @@ app.post("/api/telegram/notify", async (req, res) => {
     return res.status(502).json({ ok: false, code: "TELEGRAM_SEND_FAILED", message: "Telegram не принял уведомление. Попробуй позже." });
   }
 });
+
+async function deliverBackgroundSignal(signal) {
+  const side = signal.direction === "UP" ? "BUY" : "SELL";
+  const recipients = [...telegramSubscribers.entries()].filter(([, prefs]) => side === "BUY" ? prefs.buy : prefs.sell);
+  if (!recipients.length) return;
+  console.log("[SCANNER] qualified background signal", signal.symbol, side, signal.accuracy.samples, signal.accuracy.accuracy.toFixed(1) + "%");
+  const results = await Promise.allSettled(recipients.map(([chatId]) => telegramBot.sendSignalNotification(chatId, signal)));
+  results.forEach((result, index) => {
+    if (result.status === "rejected") console.warn("[SCANNER] Telegram delivery failed for subscriber", recipients[index][0], result.reason?.message || "unknown error");
+  });
+}
 
 app.get("/api/markets", (_req, res) => {
   res.set("Access-Control-Allow-Origin", "*");
@@ -591,6 +628,11 @@ app.get("/api/news", async (_req, res) => {
   res.json({ ok: items.length > 0, cached: false, items, failedSources: results.filter(r => r.status === "rejected").length, updatedAt: new Date().toISOString() });
 });
 
+
+app.get("/api/scanner/status", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ ok: true, enabled: BACKGROUND_SCANNER_ENABLED, quotesVerified: BINARIUM_QUOTES_VERIFIED, reason: BACKGROUND_SCANNER_ENABLED ? null : "Фоновая выдача сигналов закрыта до подтверждения официального источника котировок.", ...backgroundScanner.snapshot() });
+});
 
 let calendarCache = { at: 0, events: [] };
 app.get("/api/calendar", async (_req, res) => {
@@ -705,6 +747,7 @@ wss.on("connection", (client, request) => {
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log("Binarium server listening on port " + PORT);
+  console.log("[SCANNER] background scanner", BACKGROUND_SCANNER_ENABLED ? "enabled · verified quote source" : "locked · quote source not verified");
   connectUpstream();
 });
 
