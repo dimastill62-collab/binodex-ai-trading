@@ -481,7 +481,12 @@ app.post("/api/telegram/subscribe", (req, res) => {
   const enabled = req.body?.enabled === true;
   const buy = req.body?.buy === true;
   const sell = req.body?.sell === true;
-  if (enabled && !buy && !sell) return res.status(400).json({ ok: false, code: "NO_DIRECTIONS", message: "Выбери BUY или SELL." });
+  if (enabled && !buy && !sell) {
+    // Clear any previous preference before rejecting an empty direction set.
+    // Otherwise an old BUY/SELL subscription could remain active unexpectedly.
+    telegramSubscribers.delete(user.id);
+    return res.status(400).json({ ok: false, code: "NO_DIRECTIONS", message: "Выбери BUY или SELL." });
+  }
   if (enabled) telegramSubscribers.set(user.id, { buy, sell, updatedAt: Date.now() });
   else telegramSubscribers.delete(user.id);
   res.json({ ok: true, enabled, subscribers: telegramSubscribers.size, persistent: false });
