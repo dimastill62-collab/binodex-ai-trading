@@ -6,7 +6,7 @@
   const statusBox = document.getElementById("telegramAuthStatus");
   const openButton = document.getElementById("telegramAuthOpen");
   const retryButton = document.getElementById("telegramAuthRetry");
-  const BOT_URL = "https://t.me/BinoDexSignalsBot";
+  const BOT_URL = "https://t.me/BinariumSignalsBot";
 
   const setStatus = (message, state) => {
     if (statusText) statusText.textContent = message;
@@ -30,7 +30,7 @@
   if (retryButton) retryButton.addEventListener("click", () => window.location.reload());
 
   if (!tg) {
-    setStatus("Открой Mini App из меню бота @BinoDexSignalsBot.", "error");
+    setStatus("Открой Mini App из меню бота @BinariumSignalsBot.", "error");
     if (openButton) openButton.hidden = false;
     return;
   }
@@ -79,7 +79,7 @@
           throw new Error(result?.message || "Сервис авторизации вернул HTTP " + response.status);
         }
         if (!result || result.ok !== true || !result.user) {
-          throw new Error("Сервис авторизации вернул некорректный ответ. Проверь backend BinoDex.");
+          throw new Error("Сервис авторизации вернул некорректный ответ. Проверь сервер терминала.");
         }
         return result;
       } catch (error) {
@@ -117,7 +117,7 @@
       root.dataset.telegramAuth = "verified";
       root.classList.remove("telegram-auth-pending");
       root.classList.add("telegram-auth-verified");
-      window.dispatchEvent(new CustomEvent("binodex:telegram-auth", { detail: { user } }));
+      window.dispatchEvent(new CustomEvent("binarium:telegram-auth", { detail: { user } }));
       setStatus("Доступ подтверждён. Добро пожаловать!", "success");
       if (gate) gate.setAttribute("aria-hidden", "true");
     })
