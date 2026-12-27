@@ -1,7 +1,7 @@
 {
-  "name": "BinoDex Signals",
-  "short_name": "BinoDex",
-  "description": "Live market signals based on BinoDex quotes. Read-only, no trade execution.",
+  "name": "Binarium Signals",
+  "short_name": "Binarium",
+  "description": "Binarium AI market analysis and signals. Read-only, no trade execution.",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
