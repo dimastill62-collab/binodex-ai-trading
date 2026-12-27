@@ -285,7 +285,14 @@ function connectUpstream() {
         const event = JSON.parse(encoded);
         const savedTick = rememberMarketEvent(event, BINARIUM_QUOTES_VERIFIED ? "verified-binarium-upstream" : "configured-upstream-unverified");
         if (BACKGROUND_SCANNER_ENABLED && savedTick) {
-          const signal = backgroundScanner.observe(savedTick);
+          // Keep OTC identity separate from the display symbol so the scanner
+          // evaluates the correct market lane and Telegram labels the signal correctly.
+          const scannerTick = {
+            ...savedTick,
+            symbol: String(savedTick.symbol).replace(/-OTC$/, ""),
+            otc: savedTick.otc === true || /-OTC$/.test(String(savedTick.symbol))
+          };
+          const signal = backgroundScanner.observe(scannerTick);
           if (signal) void deliverBackgroundSignal(signal);
         }
         const eventText = JSON.stringify(event);
@@ -401,7 +408,7 @@ function rememberMarketEvent(event, sourceLabel = "configured-upstream-unverifie
   }
   const list = marketHistory.get(key) || [];
   const previous = list[list.length - 1];
-  const saved = { ...item, symbol: rawSymbol, timestamp: rawTime, timestampMs: timestamp, price, source: item.source || sourceLabel };
+  const saved = { ...item, symbol: rawSymbol, otc, timestamp: rawTime, timestampMs: timestamp, price, source: item.source || sourceLabel };
   if (previous && timestamp < previous.timestampMs) return null;
   if (previous && timestamp === previous.timestampMs) list[list.length - 1] = { ...saved, timestampMs: timestamp };
   else list.push({ ...saved, timestampMs: timestamp });
