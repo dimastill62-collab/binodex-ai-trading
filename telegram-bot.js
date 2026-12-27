@@ -1,6 +1,6 @@
 "use strict";
 
-// Minimal Telegram Bot API long-polling client. No extra dependency required.
+// Telegram bot launcher and notification bridge for the Binarium AI Mini App.
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const APP_URL = process.env.TELEGRAM_MINI_APP_URL || "https://binodex-ai-market-terminal.onrender.com/";
 const API_BASE = "https://api.telegram.org/bot" + TOKEN;
@@ -25,7 +25,7 @@ async function telegram(method, payload = {}, timeoutMs = 35000) {
   return result.result;
 }
 
-const MAIN_KEYBOARD = { keyboard: [[{ text: "🚀 Открыть терминал", web_app: { url: APP_URL } }], [{ text: "/terminal" }, { text: "/signal" }], [{ text: "/status" }, { text: "/markets" }], [{ text: "/help" }]], resize_keyboard: true, is_persistent: true };
+const OPEN_APP_BUTTON = { inline_keyboard: [[{ text: "🚀 Открыть Mini App", web_app: { url: APP_URL } }]] };
 
 async function send(chatId, text, extra = {}) {
   return telegram("sendMessage", {
@@ -65,9 +65,9 @@ async function handleUpdate(update) {
   if (command === "/start") {
     return send(chatId,
       "<b>Binarium AI</b>\n\n" +
-      "Привет! Я бот терминала Binarium AI. Здесь можно открыть Mini App, посмотреть состояние рыночных данных и список наблюдаемых активов.\n\n" +
-      "Важно: бот показывает аналитику, не открывает сделки и не обещает гарантированную точность.",
-      { reply_markup: MAIN_KEYBOARD }
+      "Привет! Это бот Binarium AI. Основная работа — внутри Mini App: терминал, рынки и аналитика находятся там.\n\n" +
+      "Бот нужен для запуска приложения и доставки уведомлений. Он не открывает сделки и не обещает гарантированную точность.",
+      { reply_markup: OPEN_APP_BUTTON }
     );
   }
   if (command === "/help") {
@@ -83,8 +83,8 @@ async function handleUpdate(update) {
     );
   }
   if (command === "/terminal" || command === "/signal") {
-    return send(chatId, "Открой терминал, чтобы выбрать актив и экспирацию и запросить анализ доступных рыночных данных.", {
-      reply_markup: MAIN_KEYBOARD
+    return send(chatId, "Все инструменты находятся в Mini App. Открой приложение кнопкой ниже.", {
+      reply_markup: OPEN_APP_BUTTON
     });
   }
   if (command === "/status") {
@@ -152,6 +152,9 @@ const WEBHOOK_SECRET = TOKEN
 if (TOKEN) {
   console.log("[TELEGRAM] webhook mode enabled");
   // Bot profile metadata is configured separately; do not rewrite it on every Render restart.
+  telegram("setChatMenuButton", { menu_button: { type: "web_app", text: "Открыть терминал", web_app: { url: APP_URL } } })
+    .then(() => console.log("[TELEGRAM] Mini App menu button configured"))
+    .catch(error => console.error("[TELEGRAM] Mini App menu button setup failed:", error.message));
   telegram("setMyCommands", { commands: [
     { command: "start", description: "Главное меню" },
     { command: "terminal", description: "Открыть терминал" },
