@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=binarium-video-terminal3">
+  <link rel="stylesheet" href="styles.css?v=binarium-video-terminal4">
   <title>Binarium AI</title>
 </head>
 <body class="signals-page">
@@ -77,7 +77,7 @@
       let favorites = [];
       try { favorites = JSON.parse(localStorage.getItem(favoriteKey) || "[]"); } catch { favorites = []; }
       if (!Array.isArray(favorites)) favorites = [];
-      favorites = favorites.filter(x => typeof x === "string" && /^[A-Z]{3}\\/[A-Z]{3}\\|(true|false)$/.test(x)).slice(0,20);
+      favorites = favorites.filter(x => { if (typeof x !== "string") return false; const p = x.split("|"); return p.length === 2 && p[0].length === 7 && p[0].includes("/") && (p[1] === "true" || p[1] === "false"); }).slice(0,20);
       const currentAssetKey = () => document.getElementById("terminalAsset")?.value || "";
       function saveFavorites() {
         try { localStorage.setItem(favoriteKey, JSON.stringify(favorites)); } catch {}
