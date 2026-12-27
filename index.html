@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=binarium-video-terminal4">
+  <link rel="stylesheet" href="styles.css?v=binarium-video-terminal5">
   <title>Binarium AI</title>
 </head>
 <body class="signals-page">
@@ -61,8 +61,8 @@
     \n    <footer class="signals-footer"><span>Binarium SIGNALS</span><span>MARKET DATA · SIGNALS ONLY · READ ONLY</span></footer>
   </main>
   <script src="signal-journal-core.js?v=20261227-signaljournal3"></script>
-  <script src="app.js?v=binarium1"></script>
-  <script src="market-feed.js?v=referencefeed1"></script>
+  <script src="app.js?v=binarium2"></script>
+  <script src="market-feed.js?v=referencefeed2"></script>
   <script>
     (() => {
       const rows = new Map();
@@ -154,8 +154,8 @@
     })();
   </script>
 
-  <script src="telegram-miniapp.js?v=binarium1"></script>
-  <script src="trade-terminal-ui.js?v=binarium1"></script>
+  <script src="telegram-miniapp.js?v=binarium2"></script>
+  <script src="trade-terminal-ui.js?v=binarium2"></script>
   <script>
     (() => {
       const KEY = "binarium_notification_settings_v1";
@@ -263,7 +263,7 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js?v=binarium2").catch(error => console.warn("[PWA] Service worker registration failed:", error));
+        navigator.serviceWorker.register("./sw.js?v=binarium3").catch(error => console.warn("[PWA] Service worker registration failed:", error));
       });
     }
   </script>
