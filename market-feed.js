@@ -87,15 +87,14 @@
   function buildSubscription() {
     const interval = $("feedInterval").value;
     const otc = $("feedOtc").checked;
-    if ($("feedAll") && $("feedAll").checked) {
-      const forex = ["EUR/USD","GBP/USD","AUD/USD","NZD/USD","USD/JPY","USD/CHF","USD/CAD","EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","EUR/AUD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/CAD","GBP/AUD","GBP/NZD","AUD/JPY","AUD/CHF","AUD/CAD","AUD/NZD","CAD/JPY","CAD/CHF","NZD/JPY","NZD/CHF","NZD/CAD","CHF/JPY","USD/SGD","USD/THB","USD/TRY","USD/ZAR","USD/MXN"];
-      const assets = ["BTC","ETH","SOL","BNB","XRP","ZEC","DOGE","ADA","HYPE","LINK","TON","AVAX","SUI","NEAR","INJ","AIGENSYN","LTC","PIEVERSE","PLAY","SAGA","SKYAI","DOT","KITE","TRUTH","SAHARA","XLM","PUMP","AAVE","ENA","PAXG","TAO","TIA","FIL","TRX","WLD","UNI","ONDO","VVV","B","SIREN","UB","Q","1000PEPE","1000SHIB","NVDA","AAPL","GOOGL","TSLA","MSFT","AMZN","META","PLTR","MSTR","AMD","AVGO","TSM","CRCL","INTC","MU","EWJ","HOOD","BABA","EWY","QCOM","COIN","QQQ","SPY","XAU","XAG","COPPER","XPT","CL","NATGAS","BZ","XPD","SPX","NDX","DJI","COMP","RUT","SOX","OEX","DJT","DJU"];
-      const subscriptions = forex.map(symbol => ({ symbol, interval, otc: false }));
-      if (otc) subscriptions.push(...forex.map(symbol => ({ symbol, interval, otc: true })));
-      if (otc) subscriptions.push(...assets.map(symbol => ({ symbol, interval, otc: true })));
-      return { type: "subscribe_many", subscriptions, selected: { symbol: $("feedSymbol").value, interval, otc } };
-    }
-    return { type: "subscribe", symbol: $("feedSymbol").value, interval, otc };
+    const forex = ["EUR/USD","GBP/USD","AUD/USD","NZD/USD","USD/JPY","USD/CHF","USD/CAD","EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","EUR/AUD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/CAD","GBP/AUD","GBP/NZD","AUD/JPY","AUD/CHF","AUD/CAD","AUD/NZD","CAD/JPY","CAD/CHF","NZD/JPY","NZD/CHF","NZD/CAD","CHF/JPY","USD/SGD","USD/THB","USD/TRY","USD/ZAR","USD/MXN"];
+    const assets = ["BTC","ETH","SOL","BNB","XRP","ZEC","DOGE","ADA","HYPE","LINK","TON","AVAX","SUI","NEAR","INJ","AIGENSYN","LTC","PIEVERSE","PLAY","SAGA","SKYAI","DOT","KITE","TRUTH","SAHARA","XLM","PUMP","AAVE","ENA","PAXG","TAO","TIA","FIL","TRX","WLD","UNI","ONDO","VVV","B","SIREN","UB","Q","1000PEPE","1000SHIB","NVDA","AAPL","GOOGL","TSLA","MSFT","AMZN","META","PLTR","MSTR","AMD","AVGO","TSM","CRCL","INTC","MU","EWJ","HOOD","BABA","EWY","QCOM","COIN","QQQ","SPY","XAU","XAG","COPPER","XPT","CL","NATGAS","BZ","XPD","SPX","NDX","DJI","COMP","RUT","SOX","OEX","DJT","DJU"];
+    const subscriptions = $("feedAll")?.checked
+      ? forex.map(symbol => ({ symbol, interval, otc: false }))
+      : [{ symbol: $("feedSymbol").value, interval, otc: false }];
+    if (otc) subscriptions.push(...forex.map(symbol => ({ symbol, interval, otc: true })));
+    subscriptions.push(...assets.map(symbol => ({ symbol, interval, otc: true })));
+    return { type: "subscribe_many", subscriptions, selected: { symbol: $("feedSymbol").value, interval, otc } };
   }
 
   function sendSubscription() {
