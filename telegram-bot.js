@@ -1,8 +1,9 @@
 "use strict";
 
-// Telegram bot launcher and notification bridge for the Binarium AI Mini App.
+// Telegram bot launcher and notification bridge for the Pocket Option AI Mini App.
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const APP_URL = process.env.TELEGRAM_MINI_APP_URL || "https://binodex-ai-market-terminal.onrender.com/";
+const APP_URL = process.env.TELEGRAM_MINI_APP_URL || "https://pocket-option-ai-4opb.onrender.com/";
+const WEBHOOK_URL = process.env.TELEGRAM_WEBHOOK_URL || "https://binodex-ai-market-terminal.onrender.com/";
 const API_BASE = "https://api.telegram.org/bot" + TOKEN;
 const PORT = Number(process.env.PORT) || 3000;
 let offset = 0;
@@ -62,14 +63,14 @@ async function handleUpdate(update) {
 
   if (command === "/start") {
     return send(chatId,
-      "<b>Binarium AI</b>\n\n" +
-      "Привет! Это бот Binarium AI. Основная работа — внутри Mini App: терминал, рынки и аналитика находятся там.\n\n" +
+      "<b>Pocket Option AI</b>\n\n" +
+      "Привет! Это бот Pocket Option AI. Основная работа — внутри Mini App: терминал, рынки и аналитика находятся там.\n\n" +
       "Открой Mini App через кнопку меню Telegram. Все инструменты находятся внутри приложения. Бот используется для уведомлений и не открывает сделки."
     );
   }
   if (command === "/help") {
     return send(chatId,
-      "<b>Binarium AI</b>\n\n" +
+      "<b>Pocket Option AI</b>\n\n" +
       "Все функции находятся внутри Mini App: терминал, рынки, сигналы и аналитика.\n" +
       "Открой приложение через кнопку меню Telegram «Открыть терминал».\n\n" +
       "Бот нужен для уведомлений. Он не открывает сделки; автоматическая торговля отключена."
@@ -80,38 +81,11 @@ async function handleUpdate(update) {
   }
   if (command === "/status") {
     try {
-      const status = await getMarketStatus();
-      const age = status.tickAgeMs == null ? "нет тиков" : Math.round(status.tickAgeMs / 1000) + " сек. назад";
-      return send(chatId,
-        "<b>Состояние Binarium AI</b>\n" +
-        "Подключение: <b>" + escapeHtml(status.state || "unknown") + "</b>\n" +
-        "Источник: <b>" + escapeHtml(status.referenceSource || status.source || "неизвестен") + "</b>\n" +
-        "Фоновый сканер: <b>" + (status.backgroundScanner?.enabled ? "включён" : "выключен") + "</b>\n" +
-        "Получено событий: <b>" + Number(status.tickFrameCount || 0) + "</b>\n" +
-        "Наблюдаемых рынков: <b>" + Number(status.observedMarkets || 0) + "</b>\n" +
-        "Последний тик: <b>" + escapeHtml(age) + "</b>\n" +
-        "Режим: только чтение; ордера отключены."
-      );
-    } catch (error) {
-      return send(chatId, "Не удалось получить статус рынка: " + escapeHtml(error.message));
-    }
+      return send(chatId, "Статус источников, котировки и сигналы Pocket Option находятся внутри Mini App. Открой терминал через кнопку меню Telegram.");
   }
   if (command === "/markets") {
     try {
-      const result = await getMarkets();
-      const live = (result.markets || []).filter(m => m.fresh);
-      const sample = live.slice(0, 15).map(m => "• " + escapeHtml(m.symbol) + " — " + escapeHtml(m.lastPrice)).join("\n");
-      return send(chatId,
-        "<b>Наблюдаемые рынки</b>\n" +
-        "<i>Цены могут быть справочными и не являются подтверждёнными котировками Binarium.</i>\n" +
-        "Всего: <b>" + Number(result.count || 0) + "</b> · LIVE: <b>" + live.length + "</b>\n" +
-        (sample || "Пока нет свежих котировок.") +
-        (live.length > 15 ? "\n…и ещё " + (live.length - 15) : "") +
-        "\n\nПоказываются только активы с фактически полученными котировками."
-      );
-    } catch (error) {
-      return send(chatId, "Не удалось загрузить рынки: " + escapeHtml(error.message));
-    }
+      return send(chatId, "Каталог активов и доступные таймфреймы находятся внутри Mini App Pocket Option.");
   }
   if (text.startsWith("/")) return send(chatId, "Неизвестная команда. Напиши /help.");
 }
@@ -153,7 +127,7 @@ if (TOKEN) {
   const registerWebhook = async (attempt = 0) => {
     try {
       await telegram("setWebhook", {
-        url: APP_URL.replace(/\/$/, "") + "/api/telegram/webhook",
+        url: WEBHOOK_URL.replace(/\/$/, "") + "/api/telegram/webhook",
         secret_token: WEBHOOK_SECRET,
         allowed_updates: ["message"],
         drop_pending_updates: false
@@ -177,19 +151,20 @@ if (TOKEN) {
 }
 
 async function sendSignalNotification(chatId, data) {
-  const side = data.direction === "UP" ? "BUY" : "SELL";
+  const direction = String(data.direction || "").toUpperCase();
+  const side = direction === "CALL" || direction === "UP" ? "CALL" : direction === "PUT" || direction === "DOWN" ? "PUT" : null;
+  if (!side) return null;
   const symbol = escapeHtml(data.symbol + (data.otc ? " · OTC" : ""));
   const price = Number(data.price);
   const expiry = Number(data.expiresAt);
   const expiryText = Number.isFinite(expiry) ? new Date(expiry).toLocaleTimeString("ru-RU") : "—";
   const priceText = Number.isFinite(price) ? String(price) : "—";
   return send(chatId,
-    "<b>Binarium AI · " + side + "</b>\n" +
+    "<b>Pocket Option AI · " + side + "</b>\n" +
     "Актив: <b>" + symbol + "</b>\n" +
     "Цена: <b>" + escapeHtml(priceText) + "</b>\n" +
     "Экспирация: <b>" + escapeHtml(expiryText) + "</b>\n\n" +
     "Это аналитический сигнал, не гарантия результата. Сделка не открывалась.",
-    { reply_markup: { inline_keyboard: [[{ text: "Открыть терминал", web_app: { url: APP_URL } }]] } }
   );
 }
 
