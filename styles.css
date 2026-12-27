@@ -910,3 +910,23 @@ body.signals-page{min-height:100vh;background:radial-gradient(ellipse at 75% 0%,
 .binarium-terminal-app .favorite-chip{padding:6px 8px;color:#d7e7ff}
 .binarium-terminal-app .favorite-chip:active,.binarium-terminal-app .favorite-toggle:active{transform:scale(.97)}
 @media(max-width:560px){.binarium-terminal-app .terminal-favorites{gap:5px}.binarium-terminal-app .favorite-toggle,.binarium-terminal-app .favorite-chip{font-size:8px;padding:6px 7px}}
+
+
+/* Forward-test detail and opt-in browser notifications */
+.journal-current{margin:12px 0;padding:13px;border:1px solid #344451;border-radius:10px;background:#17232c}
+.journal-current>b{display:block;color:#a8c6bd;font:9px "DM Mono";letter-spacing:.8px;margin-bottom:10px}
+.journal-current>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.journal-current span{display:grid;gap:4px;color:#cbd6dc;font-size:11px}
+.journal-current strong{font:600 16px "DM Mono";color:#e5edf2}
+.journal-current small{color:#9aa8b5;font-size:9px}
+.notification-settings{display:grid;gap:12px;max-width:560px}
+.notification-settings>div:first-child b{font-size:14px}
+.notification-settings p{color:#9aa8b5;font-size:11px;line-height:1.5;margin:6px 0 0}
+.notification-option{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid #344451;border-radius:10px;background:#17232c;cursor:pointer}
+.notification-option span{display:grid;gap:4px;font-size:12px}
+.notification-option small,.notification-status,.notification-note{color:#9aa8b5;font-size:10px;line-height:1.5}
+.notification-option input{width:18px;height:18px;accent-color:#91b7b0}
+.notification-permission{justify-self:start}
+.notification-status{min-height:16px}
+.notification-note{padding-top:10px;border-top:1px solid #2d3b47}
+@media(max-width:650px){.journal-current{padding:10px}.notification-settings{gap:9px}}
