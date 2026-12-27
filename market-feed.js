@@ -88,10 +88,9 @@
     const interval = $("feedInterval").value;
     const otc = $("feedOtc").checked;
     if ($("feedAll") && $("feedAll").checked) {
-      const forex = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
-      const otcSymbols = ["USD/JPY","USD/CAD","EUR/USD","GBP/USD","EUR/JPY","AUD/USD","GBP/JPY","EUR/GBP","USD/CHF","NZD/USD"];
+      const forex = ["USD/JPY","USD/CAD","USD/CHF","USD/EUR","USD/GBP","USD/AUD","USD/NZD","EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","EUR/AUD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/CAD","GBP/AUD","GBP/NZD","JPY/CHF","JPY/CAD","JPY/AUD","JPY/NZD","CHF/CAD","CHF/AUD","CHF/NZD","CAD/AUD","CAD/NZD","AUD/NZD"];
       const subscriptions = forex.map(symbol => ({ symbol, interval, otc: false }));
-      if (otc) subscriptions.push(...otcSymbols.map(symbol => ({ symbol, interval, otc: true })));
+      if (otc) subscriptions.push(...forex.map(symbol => ({ symbol, interval, otc: true })));
       return { type: "subscribe_many", subscriptions, selected: { symbol: $("feedSymbol").value, interval, otc } };
     }
     return { type: "subscribe", symbol: $("feedSymbol").value, interval, otc };
