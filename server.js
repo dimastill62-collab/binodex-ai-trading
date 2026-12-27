@@ -17,7 +17,7 @@ app.disable("x-powered-by");
 
 // Telegram Mini App is hosted separately from the market gateway.
 // Allow only the production Mini App origin to call the identity endpoint.
-const MINI_APP_ORIGIN = process.env.BINARIUM_MINI_APP_ORIGIN || "https://binarium-ai-market-terminal.onrender.com";
+const MINI_APP_ORIGIN = process.env.BINARIUM_MINI_APP_ORIGIN || "https://binodex-ai-market-terminal.onrender.com";
 app.use((req, res, next) => {
   const origin = req.get("Origin");
   if (origin === MINI_APP_ORIGIN) {
