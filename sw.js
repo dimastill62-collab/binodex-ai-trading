@@ -1,7 +1,7 @@
-const CACHE="binodex-telegram-miniapp-terminal2";
-const VERSION="?v=20261227-tradeterminal2";
+const CACHE="binodex-telegram-miniapp-signaljournal3";
+const VERSION="?v=20261227-signaljournal3";
 const CORE=[
-  "./","./index.html","./styles.css"+VERSION,"./app.js"+VERSION,
+  "./","./index.html","./styles.css"+VERSION,"./signal-journal-core.js"+VERSION,"./app.js"+VERSION,
   "./market-feed.js"+VERSION,"./telegram-miniapp.js"+VERSION,"./trade-terminal-ui.js"+VERSION,"./manifest.webmanifest","./icon.svg"
 ];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
