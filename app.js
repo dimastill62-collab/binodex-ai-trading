@@ -58,7 +58,7 @@
       feeds.set(k, list);
     }
     lastTickAt = Date.now();
-    scan();
+    scheduleMarketScan();
     processJournalTick(tick);
     const confirmed = stableSignals.get(k);
     if (confirmed && (confirmed.direction === "UP" || confirmed.direction === "DOWN") && confirmed.confirmedAt) {
@@ -71,10 +71,7 @@
         reason: confirmed.reason || "Подтверждённое направление"
       }}));
     }
-    if (k === currentKey()) {
-      updateLiveStatus();
-      renderChart();updateTerminal();
-    }
+    if (k === currentKey()) scheduleSelectedRender();
   }
   window.addEventListener("binodex:tick", e => {
     const tick = parseTick(e.detail);
@@ -380,7 +377,28 @@
     }
     if (journal.length > 200) journal = journal.slice(-200);
     if (changed) saveJournal();
-    renderJournal();
+  }
+
+  // Coalesce bursts from the multi-asset WebSocket feed. Re-scanning and rebuilding
+  // the full 150-row market list for every individual tick made the browser stutter.
+  let pendingScanTimer = null;
+  function scheduleMarketScan() {
+    if (pendingScanTimer) return;
+    pendingScanTimer = setTimeout(() => {
+      pendingScanTimer = null;
+      scan();
+    }, 750);
+  }
+  let selectedRenderQueued = false;
+  function scheduleSelectedRender() {
+    if (selectedRenderQueued) return;
+    selectedRenderQueued = true;
+    requestAnimationFrame(() => {
+      selectedRenderQueued = false;
+      updateLiveStatus();
+      renderChart();
+      updateTerminal();
+    });
   }
 
   function scan() {
