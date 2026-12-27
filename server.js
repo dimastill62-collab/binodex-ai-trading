@@ -53,6 +53,8 @@ let retainedSubscriptions = [
 ];
 let upstream = null;
 let upstreamState = "disconnected";
+// Avoid sending duplicate SUBSCRIBE packets when the default basket and browser basket overlap.
+let sentUpstreamSubscriptions = new Set();
 let reconnectTimer = null;
 let reconnectDelay = 1000;
 let manuallyClosing = false;
@@ -90,7 +92,9 @@ function status() {
     activeSubscriptions: subscriptions.size,
     execution: "disabled",
     lastUpstreamMessageAt,
+    upstreamMessageAgeMs: lastUpstreamMessageAt ? Math.max(0, Date.now() - lastUpstreamMessageAt) : null,
     lastTickAt,
+    tickAgeMs: lastTickAt ? Math.max(0, Date.now() - lastTickAt) : null,
     upstreamFrameCount,
     tickFrameCount,
     observedMarkets: marketHistory.size
@@ -116,6 +120,8 @@ function desiredSubscriptions() {
 
 function sendUpstreamSubscription(sub) {
   if (!upstream || upstream.readyState !== WebSocket.OPEN || upstreamState !== "connected") return;
+  const key = [sub.symbol, sub.interval, sub.otc].join("|");
+  if (sentUpstreamSubscriptions.has(key)) return;
   const packet = "42/graphic," + JSON.stringify(["graphic", {
     method: "SUBSCRIBE",
     symbol: sub.symbol,
@@ -123,6 +129,7 @@ function sendUpstreamSubscription(sub) {
     otc: sub.otc
   }]);
   upstream.send(packet);
+  sentUpstreamSubscriptions.add(key);
   console.log("[UPSTREAM] SUBSCRIBE sent", JSON.stringify(sub));
 }
 
@@ -194,6 +201,7 @@ function connectUpstream() {
     }
     if (packet.startsWith("40/graphic")) {
       namespaceJoined = true;
+      sentUpstreamSubscriptions.clear();
       console.log("[UPSTREAM] /graphic namespace connected");
       diagnosticFramesLogged = 0;
       upstreamState = "connected";
@@ -254,6 +262,7 @@ function connectUpstream() {
   socket.on("close", (code, reason) => {
     console.log("[UPSTREAM] websocket closed", code, reason.toString());
     if (upstream === socket) upstream = null;
+    sentUpstreamSubscriptions.clear();
     upstreamState = "disconnected";
     broadcast({ ...status(), closeCode: code, reason: reason.toString() });
     scheduleReconnect();
@@ -347,9 +356,16 @@ app.post("/api/telegram/auth", (req, res) => {
 app.get("/api/markets", (_req, res) => {
   res.set("Access-Control-Allow-Origin", "*");
   res.set("Cache-Control", "no-store");
+  const now = Date.now();
+  const freshnessThresholdMs = 120000;
   const markets = [...marketHistory.entries()].map(([key, rows]) => {
     const last = rows[rows.length - 1];
     const [symbol, otc] = key.split("|");
+    const lastTickAt = last?.timestamp
+      ? (Number(last.timestamp) < 1e12 ? Number(last.timestamp) * 1000 : Number(last.timestamp))
+      : null;
+    const lastTickAgeMs = lastTickAt == null ? null : Math.max(0, now - lastTickAt);
+    const fresh = lastTickAgeMs != null && lastTickAgeMs <= freshnessThresholdMs;
     return {
       symbol: symbol + (otc === "true" ? "-OTC" : ""),
       baseSymbol: symbol,
@@ -357,10 +373,22 @@ app.get("/api/markets", (_req, res) => {
       ticks: rows.length,
       lastPrice: last?.price ?? null,
       lastTimestamp: last?.timestamp ?? null,
-      lastTickAt: last?.timestamp ? (Number(last.timestamp) < 1e12 ? Number(last.timestamp) * 1000 : Number(last.timestamp)) : null
+      lastTickAt,
+      lastTickAgeMs,
+      fresh,
+      quoteState: fresh ? "LIVE" : "STALE"
     };
   }).sort((a, b) => a.symbol.localeCompare(b.symbol));
-  res.json({ source: "BinoDex direct WebSocket", observedOnly: true, count: markets.length, markets });
+  const freshMarkets = markets.filter(market => market.fresh).length;
+  res.json({
+    source: "BinoDex direct WebSocket",
+    observedOnly: true,
+    freshnessThresholdMs,
+    count: markets.length,
+    freshMarkets,
+    staleMarkets: markets.length - freshMarkets,
+    markets
+  });
 });
 
 app.get("/api/health", (_req, res) => {
