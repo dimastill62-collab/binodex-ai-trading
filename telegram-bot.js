@@ -62,15 +62,15 @@ async function handleUpdate(update) {
 
   if (command === "/start") {
     return send(chatId,
-      "<b>Binarium AI</b>\n\n" +
-      "Привет! Я бот терминала Binarium AI. Здесь можно проверить состояние потока котировок и открыть Mini App.\n\n" +
+      "<b>Pocket Option AI</b>\n\n" +
+      "Привет! Я бот терминала Pocket Option AI. Здесь можно проверить состояние потока котировок и открыть Mini App.\n\n" +
       "Важно: бот показывает аналитику, не открывает сделки и не обещает гарантированную точность.",
-      { reply_markup: { inline_keyboard: [[{ text: "Открыть Binarium AI", web_app: { url: APP_URL } }]] } }
+      { reply_markup: { inline_keyboard: [[{ text: "Открыть Pocket Option AI", web_app: { url: APP_URL } }]] } }
     );
   }
   if (command === "/help") {
     return send(chatId,
-      "<b>Команды Binarium AI</b>\n" +
+      "<b>Команды Pocket Option AI</b>\n" +
       "/start — главное меню\n" +
       "/terminal — открыть торговый терминал\n" +
       "/status — состояние подключения к котировкам\n" +
@@ -90,7 +90,7 @@ async function handleUpdate(update) {
       const status = await getMarketStatus();
       const age = status.tickAgeMs == null ? "нет тиков" : Math.round(status.tickAgeMs / 1000) + " сек. назад";
       return send(chatId,
-        "<b>Состояние Binarium AI</b>\n" +
+        "<b>Состояние Pocket Option AI</b>\n" +
         "WebSocket: <b>" + escapeHtml(status.state || "unknown") + "</b>\n" +
         "Получено событий: <b>" + Number(status.tickFrameCount || 0) + "</b>\n" +
         "Наблюдаемых рынков: <b>" + Number(status.observedMarkets || 0) + "</b>\n" +
@@ -146,9 +146,9 @@ const WEBHOOK_SECRET = TOKEN
 
 if (TOKEN) {
   console.log("[TELEGRAM] webhook mode enabled");
-  telegram("setMyName", { name: "Binarium AI" }).catch(error => console.error("[TELEGRAM] bot name update failed:", error.message));
-  telegram("setMyDescription", { description: "Binarium AI — торговый терминал анализа рынка и сигналов. Только аналитика, без автоматического открытия сделок." }).catch(error => console.error("[TELEGRAM] bot description update failed:", error.message));
-  telegram("setMyShortDescription", { short_description: "Binarium AI — анализ рынка и торговые сигналы." }).catch(error => console.error("[TELEGRAM] bot short description update failed:", error.message));
+  telegram("setMyName", { name: "Pocket Option AI" }).catch(error => console.error("[TELEGRAM] bot name update failed:", error.message));
+  telegram("setMyDescription", { description: "Pocket Option AI — торговый терминал анализа рынка и сигналов. Только аналитика, без автоматического открытия сделок." }).catch(error => console.error("[TELEGRAM] bot description update failed:", error.message));
+  telegram("setMyShortDescription", { short_description: "Pocket Option AI — анализ рынка и торговые сигналы." }).catch(error => console.error("[TELEGRAM] bot short description update failed:", error.message));
   telegram("setMyCommands", { commands: [
     { command: "start", description: "Главное меню" },
     { command: "terminal", description: "Открыть терминал" },
@@ -191,7 +191,7 @@ async function sendSignalNotification(chatId, data) {
   const expiryText = Number.isFinite(expiry) ? new Date(expiry).toLocaleTimeString("ru-RU") : "—";
   const priceText = Number.isFinite(price) ? String(price) : "—";
   return send(chatId,
-    "<b>Binarium AI · " + side + "</b>\n" +
+    "<b>Pocket Option AI · " + side + "</b>\n" +
     "Актив: <b>" + symbol + "</b>\n" +
     "Цена: <b>" + escapeHtml(priceText) + "</b>\n" +
     "Экспирация: <b>" + escapeHtml(expiryText) + "</b>\n\n" +
