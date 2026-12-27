@@ -30,7 +30,7 @@
   if (retryButton) retryButton.addEventListener("click", () => window.location.reload());
 
   if (!tg) {
-    setStatus("Открой Mini App из меню бота @BinariumSignalsBot.", "error");
+    setStatus("Открой Mini App через меню бота.", "error");
     if (openButton) openButton.hidden = false;
     return;
   }
