@@ -781,3 +781,46 @@ html.telegram-miniapp .signals-scanner {
  .best-asset-metrics b{font-size:13px}
  .best-asset-button{width:auto}
 }
+
+
+/* Binarium AI — standalone navy terminal */
+:root{color-scheme:dark;--bg:#06152e;--panel:#0a1d3a;--line:#18375e;--text:#edf5ff;--muted:#91a9c8;--blue:#1261d6;--cyan:#2389ff;--green:#20dc7b;--red:#ff414d}
+html,body{background:#06152e!important;color:#edf5ff!important}
+body.signals-page{min-height:100vh;background:radial-gradient(ellipse at 75% 0%,#102d55 0%,#06152e 55%)!important}
+.telegram-auth-gate .auth-card{background:#0a1d3a;border:1px solid #18375e}
+.auth-card h1{color:#edf5ff}.auth-card h1 span{color:#2389ff}
+.signals-shell{max-width:900px;margin:0 auto;padding:18px 18px 30px}
+.signals-header{border:0;padding:4px 2px 18px}
+.signals-brand{color:#edf5ff}.signals-mark{background:linear-gradient(135deg,#13d9a1,#1685ff);color:#06152e}
+.signals-brand b{color:#edf5ff}.signals-brand small{color:#91a9c8}
+.signals-header-right .readonly-label{color:#91a9c8}
+.terminal-panel{padding:18px;border:1px solid #18375e;border-radius:20px;background:linear-gradient(150deg,#0b2040,#071831);box-shadow:0 18px 50px #0005}
+.terminal-panel>.panel-head{margin-bottom:18px}
+.terminal-panel .panel-head h2{font-size:21px;color:#f2f7ff}
+.terminal-panel .eyebrow{color:#68aaff}
+.terminal-controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.terminal-controls label{display:grid;gap:8px;color:#a8bdd9;font:600 11px Manrope,sans-serif;letter-spacing:.04em}
+.terminal-controls select{width:100%;min-height:48px;padding:12px 14px;border:1px solid #173b68;border-radius:12px;background:#06152e;color:#f2f7ff;font:600 14px Manrope}
+.terminal-controls .primary-btn{grid-column:1/-1;min-height:62px;border:0;border-radius:14px;background:linear-gradient(100deg,#0877ff,#1261d6);color:#fff;font-size:17px;font-weight:800;letter-spacing:.02em;box-shadow:0 8px 26px #086bff55}
+.terminal-result{margin:16px 0;padding:18px;border:1px solid #1b426e;border-left:5px solid #2389ff;border-radius:15px;background:#06152e;min-height:112px}
+.terminal-result-label{color:#91a9c8;font:10px 'DM Mono',monospace;letter-spacing:.12em}
+.terminal-result strong{display:block;margin:7px 0;color:#20dc7b;font-size:29px;font-weight:900}
+.terminal-result small{color:#a8bdd9;font-size:12px}
+.terminal-tab-content{display:none;padding:14px 2px 4px}
+.terminal-tab-content.active{display:block}
+.terminal-details,.terminal-metrics,.signal-audit{border:1px solid #18375e;border-radius:13px;background:#081a34;padding:14px;color:#dceaff}
+.terminal-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.terminal-metrics>div{padding:12px;border:1px solid #18375e;border-radius:10px;background:#0a2040;color:#a8bdd9}
+.terminal-metrics b{display:block;margin-top:5px;color:#f2f7ff}
+.audit-head,.audit-stats{border-color:#18375e}
+.audit-stats>div{background:#0a2040;border-color:#18375e}
+.audit-stats b{color:#f2f7ff}
+.terminal-footnote{color:#8199b9;font-size:10px;line-height:1.55}
+.trade-bottom-nav{position:sticky;bottom:8px;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:20px -4px 0;padding:7px;border:1px solid #18375e;border-radius:16px;background:#06152ef2;backdrop-filter:blur(16px);box-shadow:0 8px 30px #0006}
+.trade-bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;padding:9px 3px;border:1px solid transparent;border-radius:11px;background:transparent;color:#9bb0ce;cursor:pointer}
+.trade-bottom-nav button span{font-size:19px;line-height:1}
+.trade-bottom-nav button small{font:600 10px Manrope,sans-serif;white-space:nowrap}
+.trade-bottom-nav button.active{border-color:#1261d6;background:#0d2b53;color:#55a5ff;box-shadow:inset 0 0 18px #1261d633}
+.terminal-tabs[hidden]{display:none!important}
+.signals-footer,.signals-intro,.best-asset-panel,.signal-summary,.feed-panel,.signals-scanner{display:none!important}
+@media(max-width:600px){.signals-shell{padding:12px 10px 24px}.terminal-panel{padding:13px;border-radius:16px}.terminal-panel .panel-head h2{font-size:18px}.terminal-controls{grid-template-columns:1fr 1fr;gap:8px}.terminal-controls select{min-height:44px;font-size:12px}.terminal-controls .primary-btn{min-height:56px;font-size:15px}.terminal-result{padding:14px}.terminal-result strong{font-size:25px}.trade-bottom-nav{margin-top:14px}.trade-bottom-nav button small{font-size:9px}}
