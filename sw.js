@@ -1,4 +1,4 @@
-const CACHE="binarium-telegram-miniapp-signaljournal6";
+const CACHE="binarium-background-scanner7";
 const CORE=[
   "./",
   "./index.html",
