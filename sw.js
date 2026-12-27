@@ -1,8 +1,16 @@
-const CACHE="binarium-telegram-miniapp-signaljournal4";
-const VERSION="?v=binarium1";
+const CACHE="binarium-telegram-miniapp-signaljournal5";
+const VERSION="?v=binarium3";
 const CORE=[
-  "./","./index.html","./styles.css?v=binarium-video-terminal4,"./signal-journal-core.js"+VERSION,"./app.js"+VERSION,
-  "./market-feed.js"+VERSION,"./telegram-miniapp.js"+VERSION,"./trade-terminal-ui.js"+VERSION,"./manifest.webmanifest","./icon.svg"
+  "./",
+  "./index.html",
+  "./styles.css?v=binarium-video-terminal4",
+  "./signal-journal-core.js"+VERSION,
+  "./app.js"+VERSION,
+  "./market-feed.js"+VERSION,
+  "./telegram-miniapp.js"+VERSION,
+  "./trade-terminal-ui.js"+VERSION,
+  "./manifest.webmanifest",
+  "./icon.svg"
 ];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
