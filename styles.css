@@ -839,3 +839,56 @@ body.signals-page{min-height:100vh;background:radial-gradient(ellipse at 75% 0%,
 .reference-quote-empty{grid-column:1/-1;color:#8198b8;font-size:11px;padding:8px}
 .reference-feed-note{margin-top:7px;color:#8198b8;font-size:9px;line-height:1.35}
 @media(max-width:560px){.reference-quote-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.reference-quote b{font-size:12px}}
+
+/* Video-match pass: compact Trade Terminal shell, chart-free signal workspace */
+.binarium-terminal-app .signals-shell{width:min(100% - 24px,820px);max-width:820px;padding:12px 0 100px}
+.binarium-terminal-app .signals-header{padding:10px 14px;margin:0 0 12px;border:1px solid #18375e;border-radius:14px;background:rgba(7,22,43,.96)}
+.binarium-terminal-app .signals-brand{gap:9px}
+.binarium-terminal-app .signals-mark{width:34px;height:34px;border-radius:9px;font-size:18px}
+.binarium-terminal-app .signals-brand b{font-size:13px;letter-spacing:.5px}
+.binarium-terminal-app .signals-brand small{font-size:8px;letter-spacing:1px}
+.binarium-terminal-app .signals-header-right{gap:7px}
+.binarium-terminal-app .connection{padding:7px 9px;font-size:8px}
+.binarium-terminal-app .readonly-label{padding:7px 9px;font-size:8px}
+.binarium-terminal-app .terminal-panel{margin:0;padding:16px;border-radius:15px}
+.binarium-terminal-app .terminal-panel>.panel-head{margin-bottom:13px;align-items:center}
+.binarium-terminal-app .terminal-panel .panel-head h2{font-size:18px;letter-spacing:-.3px}
+.binarium-terminal-app .terminal-panel .eyebrow{font-size:9px;letter-spacing:1.2px}
+.binarium-terminal-app .terminal-panel .tag{font-size:8px;padding:7px 9px}
+.binarium-terminal-app .reference-feed-panel{padding:9px 10px;margin-bottom:12px}
+.binarium-terminal-app .reference-quote-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.binarium-terminal-app .reference-quote{padding:6px}
+.binarium-terminal-app .reference-quote span{font-size:9px}
+.binarium-terminal-app .reference-quote b{font-size:11px}
+.binarium-terminal-app .terminal-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+.binarium-terminal-app .terminal-controls label{font-size:9px;letter-spacing:.08em}
+.binarium-terminal-app .terminal-controls select{min-height:44px;padding:10px 11px;font-size:12px;border-radius:9px}
+.binarium-terminal-app .terminal-controls .primary-btn{min-height:52px;font-size:14px;border-radius:10px;letter-spacing:.04em}
+.binarium-terminal-app .terminal-result{min-height:104px;margin:12px 0 8px;padding:14px;border-radius:11px}
+.binarium-terminal-app .terminal-result strong{font-size:27px}
+.binarium-terminal-app .terminal-result small{font-size:10px}
+.binarium-terminal-app .terminal-tab-content{padding:10px 0 2px}
+.binarium-terminal-app .terminal-details,.binarium-terminal-app .signal-audit{border-radius:10px;padding:12px}
+.binarium-terminal-app .audit-stats{gap:6px}
+.binarium-terminal-app .audit-stats>div{padding:9px 7px}
+.binarium-terminal-app .terminal-footnote{font-size:9px;line-height:1.45;margin:10px 0 0}
+.binarium-terminal-app .trade-bottom-nav{position:fixed;left:50%;right:auto;bottom:0;transform:translateX(-50%);width:min(820px,100%);margin:0;padding:8px 8px max(8px,env(safe-area-inset-bottom));border-radius:14px 14px 0 0;border-bottom:0;background:rgba(5,17,34,.97);box-shadow:0 -8px 28px #0005}
+.binarium-terminal-app .trade-bottom-nav button{min-height:48px}
+.binarium-terminal-app .trade-bottom-nav button span{font-size:18px}
+.binarium-terminal-app .trade-bottom-nav button small{font-size:9px}
+.binarium-terminal-app .terminal-tabs{display:none!important}
+.binarium-terminal-app .terminal-chart-meta,.binarium-terminal-app .trade-chart-main,.binarium-terminal-app #candleChart{display:none!important}
+@media(max-width:600px){
+ .binarium-terminal-app .signals-shell{width:100%;padding:7px 8px 88px}
+ .binarium-terminal-app .signals-header{margin:0 0 8px;padding:8px 10px;border-radius:11px}
+ .binarium-terminal-app .signals-header-right .readonly-label{display:none}
+ .binarium-terminal-app .terminal-panel{padding:11px;border-radius:12px}
+ .binarium-terminal-app .terminal-panel .panel-head h2{font-size:15px}
+ .binarium-terminal-app .reference-quote-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .binarium-terminal-app .terminal-controls{gap:7px}
+ .binarium-terminal-app .terminal-controls select{min-height:42px;font-size:11px}
+ .binarium-terminal-app .terminal-controls .primary-btn{min-height:48px;font-size:13px}
+ .binarium-terminal-app .terminal-result{padding:12px;min-height:94px}
+ .binarium-terminal-app .terminal-result strong{font-size:24px}
+ .binarium-terminal-app .trade-bottom-nav{width:100%;border-radius:12px 12px 0 0}
+}
