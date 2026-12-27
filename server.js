@@ -58,6 +58,7 @@ let lastTickAt = null;
 let upstreamFrameCount = 0;
 let tickFrameCount = 0;
 let diagnosticFramesLogged = 0;
+const observedMarketSymbols = new Set();
 
 // Keep the browser status current and recover half-open upstream sockets.
 const upstreamWatchdog = setInterval(() => {
@@ -88,7 +89,8 @@ function status() {
     lastUpstreamMessageAt,
     lastTickAt,
     upstreamFrameCount,
-    tickFrameCount
+    tickFrameCount,
+    observedMarkets: marketHistory.size
   };
 }
 
@@ -271,6 +273,10 @@ function rememberMarketEvent(event) {
   if (!SYMBOL_PATTERN.test(symbol)) return;
   const timestamp = rawTime < 1e12 ? rawTime * 1000 : rawTime;
   const key = symbol + "|" + otc;
+  if (!observedMarketSymbols.has(key)) {
+    observedMarketSymbols.add(key);
+    console.log("[MARKET] observed live symbol", rawSymbol);
+  }
   const list = marketHistory.get(key) || [];
   const previous = list[list.length - 1];
   const saved = { ...item, symbol: rawSymbol, timestamp: rawTime, price };
