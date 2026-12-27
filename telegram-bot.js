@@ -25,8 +25,6 @@ async function telegram(method, payload = {}, timeoutMs = 35000) {
   return result.result;
 }
 
-const OPEN_APP_BUTTON = { inline_keyboard: [[{ text: "🚀 Открыть Mini App", web_app: { url: APP_URL } }]] };
-
 async function send(chatId, text, extra = {}) {
   return telegram("sendMessage", {
     chat_id: chatId,
@@ -66,8 +64,7 @@ async function handleUpdate(update) {
     return send(chatId,
       "<b>Binarium AI</b>\n\n" +
       "Привет! Это бот Binarium AI. Основная работа — внутри Mini App: терминал, рынки и аналитика находятся там.\n\n" +
-      "Бот нужен для запуска приложения и доставки уведомлений. Он не открывает сделки и не обещает гарантированную точность.",
-      { reply_markup: OPEN_APP_BUTTON }
+      "Открой Mini App через кнопку меню Telegram. Все инструменты находятся внутри приложения. Бот используется для уведомлений и не открывает сделки."
     );
   }
   if (command === "/help") {
@@ -83,9 +80,7 @@ async function handleUpdate(update) {
     );
   }
   if (command === "/terminal" || command === "/signal") {
-    return send(chatId, "Все инструменты находятся в Mini App. Открой приложение кнопкой ниже.", {
-      reply_markup: OPEN_APP_BUTTON
-    });
+    return send(chatId, "Все инструменты находятся внутри Mini App. Открой его через кнопку меню Telegram.");
   }
   if (command === "/status") {
     try {
@@ -155,14 +150,9 @@ if (TOKEN) {
   telegram("setChatMenuButton", { menu_button: { type: "web_app", text: "Открыть терминал", web_app: { url: APP_URL } } })
     .then(() => console.log("[TELEGRAM] Mini App menu button configured"))
     .catch(error => console.error("[TELEGRAM] Mini App menu button setup failed:", error.message));
-  telegram("setMyCommands", { commands: [
-    { command: "start", description: "Главное меню" },
-    { command: "terminal", description: "Открыть терминал" },
-    { command: "status", description: "Статус котировок" },
-    { command: "markets", description: "Наблюдаемые активы" },
-    { command: "signal", description: "Открыть панель сигналов" },
-    { command: "help", description: "Помощь" }
-  ] }).catch(error => console.error("[TELEGRAM] command menu setup failed:", error.message));
+  // Keep the chat command list empty: the Mini App is opened from Telegram menu.
+  telegram("setMyCommands", { commands: [] })
+    .catch(error => console.error("[TELEGRAM] command menu cleanup failed:", error.message));
   const registerWebhook = async (attempt = 0) => {
     try {
       await telegram("setWebhook", {
